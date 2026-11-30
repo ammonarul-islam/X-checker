@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X Checker — Username Status Checker</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:#0f1419;color:#e7e9ea;min-height:100vh;padding:24px}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:28px}h1 span{color:#1d9bf0}
+.sub{color:#71767b;margin:6px 0 20px}
+.card{background:#16181c;border:1px solid #2f3336;border-radius:16px;padding:20px;margin-bottom:16px}
+label{display:block;font-size:13px;font-weight:700;color:#aab8c2;margin-bottom:6px}
+textarea,input{width:100%;background:#0f1419;color:#e7e9ea;border:1px solid #2f3336;border-radius:10px;padding:12px;font-size:14px;outline:none}
+textarea{height:160px;resize:vertical;font-family:monospace}
+textarea:focus,input:focus{border-color:#1d9bf0}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.btn{padding:12px 20px;border:none;border-radius:999px;font-weight:700;cursor:pointer;font-size:15px}
+.btn-primary{background:#1d9bf0;color:#fff}.btn-secondary{background:#272c30;color:#e7e9ea;border:1px solid #2f3336}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.stat{background:#16181c;border:1px solid #2f3336;border-radius:14px;padding:14px;text-align:center;cursor:pointer}
+.stat b{font-size:26px;display:block}.stat span{font-size:12px;color:#71767b}
+.progress{height:10px;background:#272c30;border-radius:999px;overflow:hidden;margin:12px 0}
+.progress i{display:block;height:100%;background:#1d9bf0;width:0%}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px;text-align:left;border-bottom:1px solid #2f3336}
+.badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.LIVE{background:#00ba7c22;color:#00ba7c}.SUSPENDED{background:#f4212e22;color:#f4212e}
+.NOT_FOUND{background:#ffd40022;color:#ffd400}.UNKNOWN{background:#71767b22;color:#aab8c2}.ERROR{background:#f4212e22;color:#ff7a7a}
+.note{font-size:13px;color:#71767b;line-height:1.6}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>X Checker <span>— Username Status</span></h1>
+<p class="sub">Hybrid method, matching the Python backend: Syndication API first, then HTML check on x.com.</p>
+<div class="card">
+<label>Usernames — one per line</label>
+<textarea id="input" placeholder="Siamqllk&#10;Samiz0ep&#10;Misuraui"></textarea>
+<div class="row">
+<button class="btn btn-primary" id="start">Start Check</button>
+<button class="btn btn-secondary" id="stop" disabled>Stop</button>
+<button class="btn btn-secondary" id="clear">Clear Results</button>
+<button class="btn btn-secondary" id="download">Download x_check_results.txt</button>
+</div>
+<div class="row">
+<div style="flex:1"><label>Delay between checks (seconds)</label><input id="delay" type="number" min="0" max="5" step="0.1" value="0.7"></div>
+<div style="flex:1"><label>Filter</label><select id="filter" style="width:100%;background:#0f1419;color:#e7e9ea;border:1px solid #2f3336;border-radius:10px;padding:12px"><option value="ALL">All</option><option>LIVE</option><option>SUSPENDED</option><option>NOT_FOUND</option><option>UNKNOWN</option><option>ERROR</option></select></div>
+</div>
+<div class="progress"><i id="bar"></i></div>
+<p class="sub" id="status">Ready. Paste usernames and press Start Check.</p>
+</div>
+<div class="stats" id="stats"></div>
+<div class="card">
+<table><thead><tr><th>#</th><th>Username</th><th>Status</th><th>Detail</th></tr></thead><tbody id="tbody"></tbody></table>
+<p class="note" id="empty">No results yet.</p>
+</div>
+<div class="card"><p class="note"><b>How it matches the backend:</b> 1) GET https://syndication.twitter.com/srv/timeline-profile/screen-name/{username} — if JSON has user or timeline entries → LIVE; if notFound → NOT_FOUND; if suspended → SUSPENDED; 429 → try HTML. 2) GET https://x.com/{username} — check suspended / not-found text, og:title, or login wall. 3) Random delay between checks to avoid blocks. <b>Browser note:</b> X blocks direct browser fetches (CORS / login wall), so in this frontend many checks will show UNKNOWN — for accurate results, run it with the Python backend, or set a backend API URL that proxies the same two checks.</p>
+<p class="note" style="margin-top:8px"><b>Backend API (optional):</b> <input id="api" value="http://127.0.0.1:5000/check?username=" placeholder="e.g. http://localhost:5000/check?username=" style="margin-top:6px"></p>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const CATS=["LIVE","SUSPENDED","NOT_FOUND","UNKNOWN","ERROR"];
+let results=[], stopped=false, running=false;
+function render(){
+ const f=$("filter").value;
+ const list=results.filter(r=>f==="ALL"||r.status===f);
+ $("tbody").innerHTML=list.map((r,i)=>`<tr><td>${r.i}</td><td>@${r.user}</td><td><span class="badge ${r.status}">${r.status}</span></td><td>${r.detail||""}</td></tr>`).join("");
+ $("empty").style.display=list.length?"none":"block";
+ const c={}; CATS.forEach(k=>c[k]=results.filter(r=>r.status===k).length);
+ $("stats").innerHTML=CATS.map(k=>`<div class="stat" onclick="document.getElementById('filter').value='${k}';render()"><b>${c[k]}</b><span>${k}</span></div>`).join("");
+}
+render();
+$("filter").addEventListener("change",render);
+$("clear").onclick=()=>{results=[];render();$("status").textContent="Cleared.";$("bar").style.width="0%";};
+$("stop").onclick=()=>{stopped=true;};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function checkSyndication(u){
+ try{
+  const r=await fetch(`https://syndication.twitter.com/srv/timeline-profile/screen-name/${u}?t=${Date.now()}`);
+  if(r.status===429) return "BLOCKED";
+  if(r.status===200){
+   const t=await r.text();
+   try{const d=JSON.parse(t);const p=d.props?.pageProps||{};const tl=p.timeline||{};const user=p.user||tl.user||d.user;
+    if(user) return "LIVE"; if((tl.entries||[]).length) return "LIVE";
+    if(p.notFound||d.notFound) return "NOT_FOUND"; if(p.suspended||d.suspended) return "SUSPENDED";
+   }catch(e){}
+   const l=t.toLowerCase();
+   if(l.includes("account suspended")) return "SUSPENDED";
+   if(l.includes("doesn")) return "NOT_FOUND";
+  }
+  return "UNKNOWN";
+ }catch(e){return "ERROR";}
+}
+async function checkHtml(u){
+ try{
+  const r=await fetch(`https://x.com/${u}`);
+  const t=(await r.text()).toLowerCase();
+  if(t.includes("account suspended")) return "SUSPENDED";
+  if(t.includes("doesn")&&t.includes("exist")) return "NOT_FOUND";
+  if(r.status===404) return "NOT_FOUND";
+  if(t.includes('property="og:title"')&&t.includes("@"+u.toLowerCase())) return "LIVE";
+  if(t.includes("log in to x")) return "LOGIN_WALL";
+  return "UNKNOWN";
+ }catch(e){return "ERROR";}
+}
+$("start").onclick=async()=>{
+ if(running) return; running=true; stopped=false;
+ $("start").disabled=true; $("stop").disabled=false;
+ const users=$("input").value.split(/\n/).map(s=>s.trim()).filter(Boolean);
+ const api=$("api").value.trim();
+ results=[]; render();
+ const dly=parseFloat($("delay").value||"0.7");
+ for(let i=0;i<users.length;i++){
+  if(stopped) break;
+  const u=users[i]; $("status").textContent=`Checking ${i+1}/${users.length} — @${u}`;
+  let s="UNKNOWN", detail="Syndication + HTML";
+  if(api){ try{const r=await fetch(api+encodeURIComponent(u)); const j=await r.json(); s=j.status||"UNKNOWN"; detail=j.detail||detail;}catch(e){s="ERROR";detail="Backend API failed";} }
+  else{
+   s=await checkSyndication(u);
+   if(["BLOCKED","UNKNOWN","ERROR"].includes(s)){ const h=await checkHtml(u); s=(h==="LOGIN_WALL")?"UNKNOWN":h; detail="HTML fallback"; }
+   else detail="Syndication";
+  }
+  if(!CATS.includes(s)) s="UNKNOWN";
+  results.push({i:i+1,user:u,status:s,detail}); render();
+  $("bar").style.width=Math.round(((i+1)/users.length)*100)+"%";
+  await sleep(dly*1000+Math.random()*300);
+ }
+ $("status").textContent=stopped?"Stopped.":"Check complete.";
+ $("start").disabled=false; $("stop").disabled=true; running=false;
+};
+$("download").onclick=()=>{
+ let out=""; CATS.forEach(k=>{const n=results.filter(r=>r.status===k); out+=`\n=== ${k} (${n.length}) ===\n`; n.forEach(r=>out+=r.user+"\n");});
+ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([out],{type:"text/plain"})); a.download="x_check_results.txt"; a.click();
+};
+</script>
+</body>
+</html>
