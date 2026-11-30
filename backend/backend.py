@@ -3,6 +3,13 @@
 # No frontend code, no hardcoded username list, no print() UI.
 # Install: pip install flask requests
 # Run: python backend.py  -> http://localhost:5000
+# Fixed 2026-11-30: proper CORS preflight (OPTIONS) handling.
+# Browsers send an OPTIONS preflight before calling /check from a
+# different origin (e.g. the hosted X Checker page). The old file
+# relied on Flask's automatic OPTIONS reply, which did not always
+# carry CORS headers, so the browser blocked the real GET and the
+# frontend showed ERROR for every username. This version answers
+# OPTIONS itself with full CORS headers, so the GET always goes through.
 import time
 import random
 import json
@@ -11,13 +18,50 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
-# Frontend (file:// or another port) theke call korar jonno CORS allow
+CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+}
+
+
+def _cors_response(resp):
+    for k, v in CORS_HEADERS.items():
+        resp.headers[k] = v
+    return resp
+
+
+# Answer every OPTIONS preflight directly, before routing.
+# Without this, Flask returns 405 for OPTIONS on /check and the
+# browser never sends the real request.
+@app.before_request
+def handle_preflight():
+    if request.method == "OPTIONS":
+        return _cors_response(jsonify({})), 204
+
+
 @app.after_request
 def add_cors(resp):
-    resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    return resp
+    return _cors_response(resp)
+
+
+@app.errorhandler(404)
+def not_found(e):
+    return _cors_response(jsonify({"error": "not found"})), 404
+
+
+@app.errorhandler(405)
+def method_not_allowed(e):
+    return _cors_response(jsonify({"error": "method not allowed"})), 405
+
+
+@app.errorhandler(500)
+def server_error(e):
+    return _cors_response(
+        jsonify({"username": "", "status": "ERROR", "detail": "server error"})
+    ), 500
+
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
@@ -95,18 +139,18 @@ def check_one(username):
     return {"username": username, "status": status, "detail": detail}
 
 # ---------- API routes (ei gulo ke frontend call kore) ----------
-@app.route("/", methods=["GET"])
+@app.route("/", methods=["GET", "OPTIONS"])
 def home():
     return jsonify({"ok": True, "service": "X Checker Backend", "endpoints": ["/check?username=<name>", "/check-batch (POST)"]})
 
-@app.route("/check", methods=["GET"])
+@app.route("/check", methods=["GET", "OPTIONS"])
 def check_single():
     username = (request.args.get("username") or "").strip().lstrip("@")
     if not username:
         return jsonify({"error": "username missing, use /check?username=Siamqllk"}), 400
     return jsonify(check_one(username))
 
-@app.route("/check-batch", methods=["POST"])
+@app.route("/check-batch", methods=["POST", "OPTIONS"])
 def check_batch():
     data = request.get_json(silent=True) or {}
     usernames = data.get("usernames") or []
@@ -123,4 +167,5 @@ def check_batch():
 
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    # threaded=True: ekadhik check ek sathe asleo block hobe na
+    app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
