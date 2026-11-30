@@ -2,8 +2,16 @@
 # Live-checks Twitter/X, TikTok, Instagram by username and Facebook by UID.
 # No API key or token is required for any platform.
 # Twitter logic is unchanged from the X Checker backend (Syndication first,
-# then x.com HTML fallback). TikTok / Instagram / Facebook use public
-# profile-page checks with browser headers.
+# then x.com HTML fallback).
+# TikTok: profile page (uniqueId marker) with oEmbed fallback.
+# Instagram: profile page requested with a mobile (iPhone) User-Agent —
+# the desktop page is an identical generic shell for live and missing
+# accounts, but the mobile page embeds the profile JSON for live accounts
+# and a bare "<title>Instagram</title>" for missing ones.
+# Facebook UID: Graph picture endpoint (no token) first, then the mobile
+# profile page title (a real name = live, bare "Facebook"/"Error Facebook"
+# = missing). All methods were verified 2026-11-30 against known-live and
+# known-nonexistent samples (see check_* docstrings).
 # Install: pip install flask requests
 # Run: python backend.py  -> http://localhost:5000
 # CORS: every OPTIONS preflight is answered directly with 204 + full CORS
@@ -74,6 +82,14 @@ TW_HEADERS = dict(HEADERS)
 TW_HEADERS["Accept"] = "application/json, text/plain, */*"
 TW_HEADERS["Referer"] = "https://platform.twitter.com/"
 TW_HEADERS["Origin"] = "https://platform.twitter.com"
+
+# Mobile (iPhone) headers. Instagram serves a generic shell to desktop
+# anonymous requests but the real profile page to mobile ones.
+MOB_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
 
 SYNDICATION_URL = "https://syndication.twitter.com/srv/timeline-profile/screen-name/{username}"
 SUSPENDED_PATTERNS = ["account suspended", "this account has been suspended", "account is suspended", "temporarily restricted"]
@@ -150,6 +166,28 @@ def check_twitter(username):
 
 # ---------------- TikTok (by username) ----------------
 
+def check_tiktok_oembed(username):
+    """Fallback: TikTok's public oEmbed endpoint. Verified 2026-11-30:
+    live accounts (khaby.lame, tiktok) return 200 with author_name;
+    nonexistent ones return 400 with {"message":"Something went wrong"}."""
+    try:
+        url = f"https://www.tiktok.com/oembed?url=https://www.tiktok.com/@{username}"
+        r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
+        if r.status_code == 200:
+            try:
+                data = r.json()
+            except Exception:
+                return "UNKNOWN", "oEmbed bad JSON"
+            if data.get("author_name") or data.get("author_url"):
+                return "LIVE", "oEmbed profile"
+            return "UNKNOWN", "oEmbed no author"
+        if r.status_code == 400 and "Something went wrong" in (r.text or ""):
+            return "NOT_FOUND", "oEmbed not found"
+        return "UNKNOWN", "oEmbed HTTP %s" % r.status_code
+    except Exception as e:
+        return "UNKNOWN", "oEmbed error: %s" % e
+
+
 def check_tiktok(username):
     try:
         url = f"https://www.tiktok.com/@{username}"
@@ -163,6 +201,8 @@ def check_tiktok(username):
         # even for live accounts, so the not-found text must NOT be
         # checked before the profile markers. A live account embeds its
         # exact uniqueId in the page; a nonexistent one does not.
+        # Verified 2026-11-30: khaby.lame and tiktok -> uniqueId marker
+        # present; zzqxjkwnonexist12345 -> absent.
         if f'"uniqueid":"{username.lower()}"' in low or f'"unique_id":"{username.lower()}"' in low:
             return "LIVE", "profile data"
         if f"tiktok.com/@{username.lower()}" in low and ('"nickname"' in low or '"signature"' in low or "og:title" in low):
@@ -176,35 +216,58 @@ def check_tiktok(username):
             return "NOT_FOUND", "not found text"
         if "user not found" in low:
             return "NOT_FOUND", "not found text"
-        if "log in" in low and f"@{username.lower()}" not in low:
-            return "UNKNOWN", "login wall"
-        return "UNKNOWN", "no profile markers"
+        # The profile page gave no verdict (captcha / login wall / block
+        # on some IPs): try the oEmbed endpoint before giving up.
+        return check_tiktok_oembed(username)
     except Exception as e:
-        return "ERROR", str(e)
+        return check_tiktok_oembed(username)
 
 
 # ---------------- Instagram (by username) ----------------
 
 def check_instagram(username):
+    """Verified 2026-11-30: the DESKTOP profile page is an identical
+    ~538 KB generic shell for live and missing accounts (no markers),
+    and web_profile_info returns 429 anonymously, so neither can tell
+    them apart. The MOBILE (iPhone UA) profile page does: live accounts
+    (instagram, nasa, cristiano) embed "username":"<name>" and have a
+    title like "Instagram (@instagram) ..."; missing accounts
+    (zzqxjkwnonexist12345, qqwzxkjvnonexist99) have no username JSON
+    and a bare "<title>Instagram</title>"."""
+    uname = username.lower()
     try:
         url = f"https://www.instagram.com/{username}/"
-        r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
+        r = requests.get(url, headers=MOB_HEADERS, timeout=15, allow_redirects=True)
         page = r.text or ""
         low = page.lower()
         if r.status_code == 404:
             return "NOT_FOUND", "HTTP 404"
-        if "sorry, this page isn't available" in low or "sorry, this page isn’t available" in low:
-            return "NOT_FOUND", "not available text"
         if "account has been disabled" in low or "this account has been disabled" in low:
             return "SUSPENDED", "disabled text"
-        # Live profile: the page embeds this exact username in profile JSON.
-        if f'"username":"{username.lower()}"' in low:
-            return "LIVE", "profile data"
-        if f"instagram.com/{username.lower()}" in low and ('"full_name"' in low or '"biography"' in low or "og:title" in low):
-            return "LIVE", "profile page"
-        if "log in" in low:
-            return "UNKNOWN", "login wall"
-        return "UNKNOWN", "no profile markers"
+        if f'"username":"{uname}"' in low:
+            return "LIVE", "mobile profile data"
+        title = ""
+        if "<title>" in low and "</title>" in low:
+            title = low[low.find("<title>") + 7:low.find("</title>")].strip()
+        if f"(@{uname})" in title:
+            return "LIVE", "mobile profile title"
+        if title == "instagram":
+            return "NOT_FOUND", "mobile bare title (no such account)"
+        # Mobile page gave no verdict: try the desktop page markers.
+        try:
+            r2 = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
+            page2 = (r2.text or "").lower()
+            if r2.status_code == 404:
+                return "NOT_FOUND", "HTTP 404"
+            if "sorry, this page isn't available" in page2 or "sorry, this page isn’t available" in page2:
+                return "NOT_FOUND", "not available text"
+            if f'"username":"{uname}"' in page2:
+                return "LIVE", "profile data"
+            if f"instagram.com/{uname}" in page2 and ('"full_name"' in page2 or '"biography"' in page2 or "og:title" in page2):
+                return "LIVE", "profile page"
+        except Exception:
+            pass
+        return "UNKNOWN", "no profile markers (mobile HTTP %s)" % r.status_code
     except Exception as e:
         return "ERROR", str(e)
 
@@ -212,24 +275,65 @@ def check_instagram(username):
 # ---------------- Facebook (by UID) ----------------
 
 def check_facebook(uid):
+    """Verified 2026-11-30. www/mbasic profile pages return a 400 Error
+    page for valid and invalid UIDs alike, so they cannot tell them
+    apart. Two methods that do:
+    1) Graph picture endpoint, no token:
+       GET https://graph.facebook.com/<uid>/picture?redirect=false
+       - 200 with a real scontent photo URL -> LIVE (UIDs 4, 5, 6 and
+         page 20531316728 all returned one).
+       - 400 "does not exist" (999999999999999999) or 400 "(#100)
+         Tried accessing nonexisting field (picture)"
+         (123456789012345, 987654321098765) -> NOT_FOUND.
+       - 200 with the static silhouette gif -> ambiguous, fall through.
+    2) Mobile profile page title:
+       GET https://m.facebook.com/profile.php?id=<uid> (iPhone UA)
+       - <title> is the person's name (UID 4 -> "Mark Zuckerberg")
+         -> LIVE.
+       - <title> is bare "Facebook" (UID 100000000000001) or
+         "Error Facebook" (999999999999999999) -> NOT_FOUND."""
     try:
-        url = f"https://www.facebook.com/profile.php?id={uid}"
-        r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
-        page = r.text or ""
-        low = page.lower()
-        if r.status_code == 404:
-            return "NOT_FOUND", "HTTP 404"
-        if "this content isn't available" in low or "this content isn’t available" in low:
-            return "NOT_FOUND", "content not available"
-        if "the page you requested can't be displayed" in low:
-            return "NOT_FOUND", "page not displayed"
-        if "account has been disabled" in low or "this account has been disabled" in low:
-            return "SUSPENDED", "disabled text"
-        # Live profile: the page carries this UID as an entity and a name.
-        if f"profile.php?id={uid}" in low and ('"entity_id"' in low or '"owner"' in low or "og:title" in low):
-            return "LIVE", "profile page"
-        if "log into facebook" in low or "log in to facebook" in low:
-            return "UNKNOWN", "login wall"
+        pic_url = f"https://graph.facebook.com/{uid}/picture?redirect=false"
+        try:
+            r = requests.get(pic_url, headers=HEADERS, timeout=15, allow_redirects=True)
+            if r.status_code == 200:
+                try:
+                    data = r.json().get("data") or {}
+                except Exception:
+                    data = {}
+                pic = data.get("url") or ""
+                if "scontent" in pic:
+                    return "LIVE", "Graph picture (real photo)"
+                # Static silhouette gif: ambiguous, check the mobile page.
+                if pic and "static.xx.fbcdn.net" not in pic:
+                    return "LIVE", "Graph picture"
+            elif r.status_code == 400:
+                err = (r.text or "").lower()
+                if "does not exist" in err:
+                    return "NOT_FOUND", "Graph: object does not exist"
+                if "nonexisting field (picture)" in err:
+                    return "NOT_FOUND", "Graph: no such object"
+        except Exception:
+            pass
+        # Mobile profile page title decides.
+        try:
+            url = f"https://m.facebook.com/profile.php?id={uid}"
+            r = requests.get(url, headers=MOB_HEADERS, timeout=25, allow_redirects=True)
+            page = r.text or ""
+            low = page.lower()
+            if "account has been disabled" in low or "this account has been disabled" in low:
+                return "SUSPENDED", "disabled text"
+            title = ""
+            if "<title>" in low and "</title>" in low:
+                title = low[low.find("<title>") + 7:low.find("</title>")].strip()
+            if title in ("facebook", "error facebook", ""):
+                return "NOT_FOUND", "mobile title '%s'" % (title or "empty")
+            if title:
+                return "LIVE", "mobile profile title"
+            if "this content isn't available" in low or "this content isn’t available" in low:
+                return "NOT_FOUND", "content not available"
+        except Exception:
+            pass
         return "UNKNOWN", "no profile markers"
     except Exception as e:
         return "ERROR", str(e)
