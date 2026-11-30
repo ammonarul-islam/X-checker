@@ -22,6 +22,11 @@ CORS_HEADERS = {
     "Access-Control-Allow-Headers": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
+    # Required for Private Network Access: the HTTPS page calls the
+    # phone's local backend (127.0.0.1), so the browser sends a
+    # preflight with Access-Control-Request-Private-Network and blocks
+    # the real request unless this header is present in the reply.
+    "Access-Control-Allow-Private-Network": "true",
 }
 
 
