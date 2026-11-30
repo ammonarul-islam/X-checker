@@ -274,69 +274,111 @@ def check_instagram(username):
 
 # ---------------- Facebook (by UID) ----------------
 
-def check_facebook(uid):
-    """Verified 2026-11-30. www/mbasic profile pages return a 400 Error
-    page for valid and invalid UIDs alike, so they cannot tell them
-    apart. Two methods that do:
-    1) Graph picture endpoint, no token:
-       GET https://graph.facebook.com/<uid>/picture?redirect=false
-       - 200 with a real scontent photo URL -> LIVE (UIDs 4, 5, 6 and
-         page 20531316728 all returned one).
-       - 400 "does not exist" (999999999999999999) or 400 "(#100)
-         Tried accessing nonexisting field (picture)"
-         (123456789012345, 987654321098765) -> NOT_FOUND.
-       - 200 with the static silhouette gif -> ambiguous, fall through.
-    2) Mobile profile page title:
-       GET https://m.facebook.com/profile.php?id=<uid> (iPhone UA)
-       - <title> is the person's name (UID 4 -> "Mark Zuckerberg")
-         -> LIVE.
-       - <title> is bare "Facebook" (UID 100000000000001) or
-         "Error Facebook" (999999999999999999) -> NOT_FOUND."""
+def _graph_json(url):
+    """GET a Graph endpoint, return (http_status, parsed_json_or_None, raw_text)."""
+    r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
     try:
-        pic_url = f"https://graph.facebook.com/{uid}/picture?redirect=false"
+        data = r.json()
+    except Exception:
+        data = None
+    return r.status_code, data, (r.text or "")
+
+
+def check_facebook(uid):
+    """Facebook UID check — STRICT, never LIVE by default.
+
+    Verified 2026-11-30 by probing from this machine. The old method
+    (Graph picture alone, then m.facebook title) over-reported LIVE
+    because a banned/disabled account can keep its photo and its name
+    in the mobile title. Two findings forced the rewrite:
+
+    1) The m.facebook mobile title is NOT a live signal: live user
+       UID 4 has title "mark zuckerberg", but live users UID 5 and
+       UID 6 have the bare title "facebook", and live page
+       20531316728 also has the bare title "facebook". Title is no
+       longer used for any verdict.
+    2) The Graph picture URL is the real discriminator:
+       - LIVE objects return 200 with a REAL scontent photo URL
+         (UIDs 4, 5, 6 and page 20531316728). NOTE: is_silhouette
+         is true even for these, so only the URL host matters.
+       - The BANNED InfoWars page (UID 80256732576, removed by
+         Facebook in 2018-2019) returns 200 with the STATIC
+         silhouette gif (static.xx.fbcdn.net), i.e. its photo was
+         stripped. Same gif for probably-nonexistent UIDs
+         100000000000001 / 100002000000000.
+       - Nonexistent UID 999999999999999999 returns 400
+         "does not exist"; UID 123456789012345 returns 400
+         "(#100) nonexisting field (picture)".
+    3) The Graph ?fields=id,name gate (the banned-user catcher):
+       - Live user -> 400 code 104 "access token required"
+         (object exists). Live page -> 403 code 200
+         "(#200) Provide valid app ID" (object exists).
+       - Not-loadable object -> 400 code 100 "Unsupported get
+         request. Object ... does not exist, cannot be loaded
+         due to missing permissions..." (UID 999999999999999999).
+         A banned/disabled account is treated by Graph as
+         not-loadable, so a UID with a photo in the picture index
+         that ?fields says is not loadable is SUSPENDED.
+         NOTE: this last step is proven for the nonexistent case
+         and for the banned PAGE case (InfoWars: fields code 200
+         + silhouette gif -> SUSPENDED); it is NOT directly proven
+         on a banned USER uid, because no banned user's UID could
+         be obtained to test with. If a banned user somehow still
+         returns code 104/200 from ?fields, it falls through to
+         UNKNOWN below, never to LIVE.
+
+    Rules: LIVE only when BOTH the picture is a real scontent photo
+    AND ?fields confirms the object exists (code 104 or 200).
+    Anything else is SUSPENDED / NOT_FOUND / UNKNOWN, never LIVE.
+    """
+    try:
+        # 1. Graph picture.
         try:
-            r = requests.get(pic_url, headers=HEADERS, timeout=15, allow_redirects=True)
-            if r.status_code == 200:
-                try:
-                    data = r.json().get("data") or {}
-                except Exception:
-                    data = {}
-                pic = data.get("url") or ""
-                if "scontent" in pic:
-                    return "LIVE", "Graph picture (real photo)"
-                # Static silhouette gif: ambiguous, check the mobile page.
-                if pic and "static.xx.fbcdn.net" not in pic:
-                    return "LIVE", "Graph picture"
-            elif r.status_code == 400:
-                err = (r.text or "").lower()
-                if "does not exist" in err:
-                    return "NOT_FOUND", "Graph: object does not exist"
-                if "nonexisting field (picture)" in err:
-                    return "NOT_FOUND", "Graph: no such object"
-        except Exception:
-            pass
-        # Mobile profile page title decides.
+            p_status, p_data, p_raw = _graph_json(
+                f"https://graph.facebook.com/{uid}/picture?redirect=false")
+        except Exception as e:
+            return "UNKNOWN", "Graph picture request failed: %s" % e
+        if p_status == 400:
+            err = p_raw.lower()
+            if "does not exist" in err or "nonexisting field (picture)" in err:
+                return "NOT_FOUND", "Graph: object does not exist"
+            return "UNKNOWN", "Graph picture 400"
+        if p_status != 200 or not isinstance(p_data, dict):
+            return "UNKNOWN", "Graph picture HTTP %s" % p_status
+        pic = ((p_data.get("data") or {}).get("url")) or ""
+        has_photo = "scontent" in pic
+        is_silhouette = (not has_photo) and "static.xx.fbcdn.net" in pic
+        if not has_photo and not is_silhouette:
+            return "UNKNOWN", "Graph picture: unexpected URL"
+        # 2. Graph ?fields gate — the object must be loadable.
         try:
-            url = f"https://m.facebook.com/profile.php?id={uid}"
-            r = requests.get(url, headers=MOB_HEADERS, timeout=25, allow_redirects=True)
-            page = r.text or ""
-            low = page.lower()
-            if "account has been disabled" in low or "this account has been disabled" in low:
-                return "SUSPENDED", "disabled text"
-            title = ""
-            if "<title>" in low and "</title>" in low:
-                title = low[low.find("<title>") + 7:low.find("</title>")].strip()
-            if title in ("facebook", "error facebook", ""):
-                return "NOT_FOUND", "mobile title '%s'" % (title or "empty")
-            if title:
-                return "LIVE", "mobile profile title"
-            if "this content isn't available" in low or "this content isn’t available" in low:
-                return "NOT_FOUND", "content not available"
-        except Exception:
-            pass
-        return "UNKNOWN", "no profile markers"
+            f_status, f_data, f_raw = _graph_json(
+                f"https://graph.facebook.com/{uid}?fields=id,name")
+        except Exception as e:
+            return "UNKNOWN", "Graph fields request failed: %s" % e
+        ferr = (f_data or {}).get("error") or {}
+        f_code = ferr.get("code")
+        f_msg = (ferr.get("message") or "").lower()
+        if ("does not exist" in f_msg or "cannot be loaded" in f_msg
+                or "unsupported get request" in f_msg):
+            # Not loadable, yet the picture index still knows it:
+            # it existed once and was removed/banned.
+            return "SUSPENDED", "Graph: object not loadable (banned/disabled)"
+        if f_code == 104 or f_code == 200:
+            # Object exists.
+            if has_photo:
+                return "LIVE", "Graph picture + fields (exists)"
+            if f_code == 200:
+                # Page exists but its photo was stripped: the
+                # InfoWars (banned page) pattern.
+                return "SUSPENDED", "Graph: page exists but photo stripped (removed)"
+            # User exists but has no profile photo: cannot tell a
+            # live no-photo account from a removed one here.
+            return "UNKNOWN", "Graph: exists but no profile photo (ambiguous)"
+        return "UNKNOWN", "Graph fields: %s" % ((f_raw or "")[:80] or "HTTP %s" % f_status)
     except Exception as e:
         return "ERROR", str(e)
+
 
 
 PLATFORMS = {
