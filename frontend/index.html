@@ -215,6 +215,9 @@
   section.glass:nth-of-type(2){animation-delay:.06s} section.glass:nth-of-type(3){animation-delay:.12s}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion: reduce){section.glass{animation:none}}
+  /* Hidden controls: kept in the DOM and fully functional (delay value,
+     method, Recheck, backend probing) — just not visible on the page. */
+  .hidden-ctl{display:none!important}
 </style>
 </head>
 <body>
@@ -256,9 +259,9 @@
         <button class="link-btn" id="clearInput" type="button">Clear</button>
       </span>
     </div>
-    <p class="hint small">Tip: press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> anywhere on this page to start the check.</p>
+    <p class="hint small hidden-ctl">Tip: press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> anywhere on this page to start the check.</p>
 
-    <div class="row">
+    <div class="row hidden-ctl">
       <div>
         <label for="delay">Delay between checks (milliseconds)</label>
         <input type="number" id="delay" value="800" min="0" max="10000" step="100">
@@ -274,9 +277,9 @@
 
     <div class="backend-row" style="margin-top:16px">
       <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
-      <button class="link-btn" id="backendRecheck" type="button">Recheck</button>
+      <button class="link-btn hidden-ctl" id="backendRecheck" type="button">Recheck</button>
     </div>
-    <p class="hint small" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python backend.py</span> — keep that Termux window open. This page finds the backend by itself — on the phone on port 5000 or port 1000, or from anywhere through the public tunnel link. Friends opening this page can check directly without running anything themselves — the checks still go through the host phone&rsquo;s backend, so it needs to stay running.</p>
+    <p class="hint small hidden-ctl" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python backend.py</span> — keep that Termux window open. This page finds the backend by itself — on the phone on port 5000 or port 1000, or from anywhere through the public tunnel link. Friends opening this page can check directly without running anything themselves — the checks still go through the host phone&rsquo;s backend, so it needs to stay running.</p>
 
     <div class="actions">
       <button class="btn btn-primary" id="startBtn" type="button">Start Check</button>
