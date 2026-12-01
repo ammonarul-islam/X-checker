@@ -276,7 +276,7 @@
       <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
       <button class="link-btn" id="backendRecheck" type="button">Recheck</button>
     </div>
-    <p class="hint small" id="backendHint">Live checks need the backend running in Termux on this same phone: <span class="mono">python backend.py</span> — keep that Termux window open. The page finds the backend by itself on port 5000 or port 1000, whichever it is running on.</p>
+    <p class="hint small" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python backend.py</span> — keep that Termux window open. This page finds the backend by itself — on the phone on port 5000 or port 1000, or from anywhere through the public tunnel link. Friends opening this page can check directly without running anything themselves — the checks still go through the host phone&rsquo;s backend, so it needs to stay running.</p>
 
     <div class="actions">
       <button class="btn btn-primary" id="startBtn" type="button">Start Check</button>
@@ -353,7 +353,7 @@
     <p class="hint small" id="copyMsg"></p>
   </section>
 
-  <p class="footer-note">If the backend is off or the Termux window is closed, checks will not work — run <span class="mono">python backend.py</span> again in Termux. The page finds it automatically on port 5000 or port 1000.</p>
+  <p class="footer-note">If the backend is off or the Termux window is closed, checks will not work — run <span class="mono">python backend.py</span> again in Termux on the host phone and keep the tunnel running. The page finds it automatically on the phone on port 5000 or port 1000, or through the public tunnel link — friends do not need to run anything.</p>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -368,11 +368,15 @@
   // and the page automatically uses whichever one actually answers. That
   // mismatch — backend running on one port, page looking on another — is
   // what made every check come back ERROR while Termux looked fine.
+  // The public tunnel is the same backend on the host phone, forwarded
+  // through Cloudflare to localhost:5000 — it is tried the same way as
+  // the localhost bases, so friends can check without running a backend.
   var BACKEND_BASES = [
     "http://127.0.0.1:5000",
     "http://localhost:5000",
     "http://127.0.0.1:1000",
-    "http://localhost:1000"
+    "http://localhost:1000",
+    "https://fonts-addition-covering-heater.trycloudflare.com"
   ];
   var backendBase = null; // the base that answered most recently
   var backendState = "checking"; // checking | ok | bad | browser
@@ -630,11 +634,19 @@
     pill.classList.remove("ok"); pill.classList.remove("bad");
     if(state === "ok"){
       pill.classList.add("ok");
-      var port = backendBase ? backendBase.split(":").pop() : "";
-      txt.textContent = "Backend: Connected" + (port ? " (port " + port + ")" : "") + " — ready to check.";
+      var via = "";
+      if(backendBase){
+        if(backendBase.indexOf("https://") === 0){
+          via = " (public tunnel: " + backendBase.replace("https://", "") + ")";
+        } else {
+          var port = backendBase.split(":").pop();
+          via = port ? " (port " + port + ")" : "";
+        }
+      }
+      txt.textContent = "Backend: Connected" + via + " — ready to check.";
     } else if(state === "bad"){
       pill.classList.add("bad");
-      txt.textContent = "Backend: Not reachable — open Termux, run python backend.py, keep it running, then tap Recheck.";
+      txt.textContent = "Backend: Not reachable — on the host phone, open Termux, run python backend.py and keep the tunnel running, then tap Recheck.";
     } else if(state === "browser"){
       txt.textContent = "Direct from browser — no backend needed.";
     } else {
@@ -941,7 +953,7 @@
         $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
         if(modeSel.value==="backend" && backendFailed === names.length && names.length){
           setBackendStatus("bad");
-          showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on port 5000 and port 1000 and found nothing answering. Make sure python backend.py is running in Termux on this phone (keep the Termux window open) and that this page is open in the browser on the same phone, then tap Recheck above and press Start Check again.");
+          showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
         } else if(!stopFlag && counts.LIVE > 0){
           showNotice("ok", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
         } else if(modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
