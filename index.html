@@ -40,7 +40,7 @@
       --bg-a:#1e3a5f; --bg-b:#3b2f16; --bg-c:#0f3532; --bg-base:#0c0e13;
     }
   }
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
   body{margin:0;color:var(--text);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;background:var(--bg-base);position:relative;overflow-x:hidden}
   /* ambient background */
@@ -109,6 +109,12 @@
      pressed, then spring back with a short smooth transition. */
   button{transition:transform .18s cubic-bezier(.34,1.45,.64,1)}
   button:active:not(:disabled){transform:scale(.95)}
+  /* Pressing or tapping must never paint a white/color patch or add a
+     shadow on top of a button or tab — the scale above is the only
+     feedback. Backgrounds and shadows stay exactly as they are at rest. */
+  .tab:active:not(:disabled){background:var(--glass-soft);box-shadow:none}
+  .btn:active:not(:disabled){box-shadow:var(--shadow-sm)}
+  .btn-primary:active:not(:disabled){box-shadow:0 12px 26px rgba(0,0,0,.22)}
   @media (prefers-reduced-motion: reduce){button{transition:none} button:active:not(:disabled){transform:none}}
   .btn-sm{min-height:40px;padding:7px 14px;font-size:14px}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
@@ -161,7 +167,9 @@
     .tabs{gap:4px}
     .tab{font-size:10.5px;letter-spacing:-.02em;padding:7px 1px;min-height:36px}
   }
-  .tab.active{color:var(--ink-text);background:var(--ink);border-color:transparent}
+  /* Selected tab: no white/colored fill and no shadow — just bolder text in
+     the normal text color plus a thin accent underline. */
+  .tab.active{color:var(--text);background:var(--glass-soft);border-color:var(--hairline);box-shadow:none;font-weight:800;text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:5px}
   .list{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
   .item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--glass-strong);border:1px solid var(--hairline);box-shadow:0 4px 14px rgba(31,41,55,.05);animation:pop .25s ease both}
   @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
