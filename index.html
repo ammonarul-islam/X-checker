@@ -264,7 +264,7 @@
     <div class="row hidden-ctl">
       <div>
         <label for="delay">Delay between checks (milliseconds)</label>
-        <input type="number" id="delay" value="800" min="0" max="10000" step="100">
+        <input type="number" id="delay" value="100" min="0" max="10000" step="100">
       </div>
       <div class="narrow">
         <label for="mode">Method</label>
@@ -948,31 +948,40 @@
 
     var delay = Math.max(0, parseInt(delayInput.value, 10) || 0);
     var done = 0, backendFailed = 0;
+    var CONCURRENCY = 5;
+    var nextIndex = 0;
 
-    (function next(i){
-      if(stopFlag || i >= names.length){
-        setRunning(false); renderStats();
-        $("timeMeta").textContent = "Finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " of " + names.length + " checked";
-        $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
-        if(modeSel.value==="backend" && backendFailed === names.length && names.length){
-          setBackendStatus("bad");
-          showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
-        } else if(!stopFlag && counts.LIVE > 0){
-          showNotice("ok", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
-        } else if(modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
-          showNotice("warn", "Everything came back UNKNOWN — when checking directly from the browser, X usually blocks it (CORS / login wall). Use the Backend API method instead.");
-        }
-        return;
+    function finishCheck(){
+      setRunning(false); renderStats();
+      $("timeMeta").textContent = "Finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " of " + names.length + " checked";
+      $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
+      if(modeSel.value==="backend" && backendFailed === names.length && names.length){
+        setBackendStatus("bad");
+        showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
+      } else if(!stopFlag && counts.LIVE > 0){
+        showNotice("ok", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
+      } else if(modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
+        showNotice("warn", "Everything came back UNKNOWN — when checking directly from the browser, X usually blocks it (CORS / login wall). Use the Backend API method instead.");
       }
+    }
+
+    function checkWorker(){
+      if(stopFlag || nextIndex >= names.length){
+        return Promise.resolve();
+      }
+      var i = nextIndex++;
       var u = names[i];
       $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
       var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
-      fn(u).then(function(status){
+      return fn(u).then(function(status){
         if(status === "ERROR" && modeSel.value === "backend") backendFailed++;
         // seq is fixed forever at this moment: it is the number shown on the
         // page and the position this username keeps through filters, searches,
-        // retries and every download.
+        // retries and every download. With parallel checks a later username
+        // can finish first, so results are kept sorted by seq — a result
+        // that finishes early is inserted in its original numbered place.
         results.push({ username: u, status: status, seq: i + 1 });
+        results.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
         counts[status] = (counts[status] || 0) + 1;
         done++;
         var pct = Math.round(done / names.length * 100);
@@ -984,8 +993,15 @@
         $("timeMeta").textContent = "Elapsed " + fmtTime(elapsed) + (done < names.length ? " · About " + fmtTime(eta) + " left" : "");
         renderStats(); renderList();
         return sleep(delay);
-      }).then(function(){ next(i + 1); });
-    })(0);
+      }).then(function(){ return checkWorker(); });
+    }
+
+    var workers = [];
+    var workerCount = Math.min(CONCURRENCY, names.length);
+    for(var w = 0; w < workerCount; w++) workers.push(checkWorker());
+    if(!workers.length){ finishCheck(); } else {
+      Promise.all(workers).then(function(){ finishCheck(); });
+    }
   });
 
   // ---- Retry UNKNOWN / ERROR, in place ----
@@ -1007,26 +1023,31 @@
     $("progressText").textContent = "0 / " + total;
     $("progressPct").textContent = "0%";
 
-    (function next(k){
-      if(stopFlag || k >= total){
-        setRunning(false);
-        recomputeCounts(); renderStats(); renderList();
-        $("timeMeta").textContent = "Retry finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " re-checked";
-        $("nowText").innerHTML = stopFlag
-          ? "Retry stopped — <strong>" + done + " / " + total + "</strong> re-checked. Positions unchanged."
-          : "Retry finished — <strong>" + total + "</strong> re-checked in place.";
-        if(!stopFlag){
-          showNotice("ok", "Retry finished: " + changed + " of " + total + " changed status. Every username kept its original number and its original row — in the Excel downloads each one is still at the same row it had in " + (importedFileName || "your file") + ", only the Status column is new.");
-          showToast("Retry done — all numbers and file rows stayed exactly where they were.");
-        }
-        return;
+    var RETRY_CONCURRENCY = 5;
+    var retryNextPos = 0;
+    function finishRetry(){
+      setRunning(false);
+      recomputeCounts(); renderStats(); renderList();
+      $("timeMeta").textContent = "Retry finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " re-checked";
+      $("nowText").innerHTML = stopFlag
+        ? "Retry stopped — <strong>" + done + " / " + total + "</strong> re-checked. Positions unchanged."
+        : "Retry finished — <strong>" + total + "</strong> re-checked in place.";
+      if(!stopFlag){
+        showNotice("ok", "Retry finished: " + changed + " of " + total + " changed status. Every username kept its original number and its original row — in the Excel downloads each one is still at the same row it had in " + (importedFileName || "your file") + ", only the Status column is new.");
+        showToast("Retry done — all numbers and file rows stayed exactly where they were.");
       }
+    }
+    function retryWorker(){
+      if(stopFlag || retryNextPos >= total){
+        return Promise.resolve();
+      }
+      var k = retryNextPos++;
       var idx = idxs[k], u = results[idx].username;
       var keepNo = results[idx].seq || (idx + 1);
       var keepRows = rowNosForUser(u);
       $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
       var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
-      fn(u).then(function(status){
+      return fn(u).then(function(status){
         if(results[idx].status !== status) changed++;
         results[idx].status = status; // in place — same index, same seq, same file row
         recomputeCounts();
@@ -1040,8 +1061,14 @@
         $("timeMeta").textContent = "Elapsed " + fmtTime(elapsed) + (done < total ? " · About " + fmtTime(eta) + " left" : "");
         renderStats(); renderList();
         return sleep(delay);
-      }).then(function(){ next(k + 1); });
-    })(0);
+      }).then(function(){ return retryWorker(); });
+    }
+    var retryWorkers = [];
+    var retryWorkerCount = Math.min(RETRY_CONCURRENCY, total);
+    for(var rw = 0; rw < retryWorkerCount; rw++) retryWorkers.push(retryWorker());
+    if(!retryWorkers.length){ finishRetry(); } else {
+      Promise.all(retryWorkers).then(function(){ finishRetry(); });
+    }
   }
   $("retryBtn").addEventListener("click", function(){
     var idxs = [];
