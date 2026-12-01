@@ -13,9 +13,9 @@
 <style>
   :root{
     color-scheme: light dark;
-    --text:#171a21; --muted:#5b6472; --faint:#8a93a3;
+    --text:#101319; --muted:#3d4655; --faint:#576174;
     --accent:#0f4c81; --accent-2:#0ea5a4;
-    --live:#15803d; --susp:#c2410c; --nf:#a16207; --unk:#6d28d9; --err:#64748b;
+    --live:#15803d; --susp:#c2410c; --nf:#a16207; --unk:#6d28d9; --err:#475569;
     --live-bg:rgba(34,197,94,.14); --susp-bg:rgba(249,115,22,.13); --nf-bg:rgba(234,179,8,.16); --unk-bg:rgba(139,92,246,.13); --err-bg:rgba(100,116,139,.13);
     --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.78); --glass-soft:rgba(255,255,255,.42);
     --glass-hi:rgba(255,255,255,.55); --glass-lo:rgba(255,255,255,.10); --glass-edge:rgba(255,255,255,.7);
@@ -28,7 +28,7 @@
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --text:#f1f3f7; --muted:#a7b0bf; --faint:#7d8798;
+      --text:#ffffff; --muted:#ccd4e0; --faint:#a9b3c4;
       --accent:#7cc4ff; --accent-2:#2dd4bf;
       --live:#4ade80; --susp:#fb923c; --nf:#facc15; --unk:#c4b5fd; --err:#94a3b8;
       --live-bg:rgba(74,222,128,.13); --susp-bg:rgba(251,146,60,.13); --nf-bg:rgba(250,204,21,.12); --unk-bg:rgba(196,181,253,.13); --err-bg:rgba(148,163,184,.13);
@@ -78,7 +78,7 @@
   section.glass:first-of-type{margin-top:6px}
   h2{font-family:"Outfit",sans-serif;font-size:22px;font-weight:700;margin:0 0 6px;line-height:1.25;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
   h2 .step-num{flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--shadow-sm)}
-  .hint{color:var(--muted);font-size:14.5px;margin:0 0 14px}
+  .hint{color:var(--muted);font-size:14.5px;font-weight:600;margin:0 0 14px}
   .hint.small{font-size:13.5px;margin:8px 0 0}
   label{font-weight:700;font-size:14px;display:block;margin:16px 0 6px}
   label:first-of-type{margin-top:0}
@@ -89,7 +89,7 @@
   }
   textarea{min-height:168px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;line-height:1.7}
   textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(56,150,220,.18)}
-  textarea:disabled{opacity:.55}
+  textarea:disabled{opacity:1}
   .field-meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:12px}
   .field-meta .hint{margin:0}
   .link-btn{background:none;border:0;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:6px 2px;min-height:36px;text-decoration:underline;text-underline-offset:3px}
@@ -111,7 +111,9 @@
   .btn-primary{background:var(--ink);color:var(--ink-text);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 26px rgba(0,0,0,.22)}
   .btn-quiet{background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo) 58%,transparent),var(--glass)}
   .btn-stop{border-color:rgba(194,65,12,.4);color:var(--susp)}
-  .btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+  /* Disabled buttons stay non-interactive, but their text is never dimmed:
+     it renders fully opaque in the same solid color as when enabled. */
+  .btn:disabled{cursor:not-allowed;transform:none}
   /* Press feedback for every button on the page (filter tabs, link buttons,
      per-row retry buttons and any other button): scale down slightly while
      pressed, then spring back with a short smooth transition. */
@@ -142,7 +144,7 @@
   .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:20px}
   .stat{padding:13px 4px 11px;text-align:center;border-radius:16px;background:var(--glass-soft);border:1px solid var(--hairline)}
   .stat b{display:block;font-family:"Outfit",sans-serif;font-size:23px;font-weight:800;line-height:1.15}
-  .stat span{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+  .stat span{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--muted)}
   .stat.live b{color:var(--live)} .stat.susp b{color:var(--susp)} .stat.nf b{color:var(--nf)} .stat.unk b{color:var(--unk)}
   @media (max-width:560px){
     .stats{grid-template-columns:repeat(3,1fr)}
@@ -197,7 +199,7 @@
   .b-LIVE{color:var(--live);background:var(--live-bg)} .b-SUSPENDED{color:var(--susp);background:var(--susp-bg)} .b-NOT_FOUND{color:var(--nf);background:var(--nf-bg)} .b-UNKNOWN{color:var(--unk);background:var(--unk-bg)} .b-ERROR{color:var(--err);background:var(--err-bg)}
   .empty{padding:34px 14px;text-align:center;color:var(--muted);font-size:15px;border:1.5px dashed var(--field-border);border-radius:18px;background:var(--glass-soft)}
   .empty strong{color:var(--text);display:block;font-family:"Outfit",sans-serif;font-size:17px;margin-bottom:4px}
-  .footer-note{color:var(--faint);font-size:13.5px;text-align:center;margin-top:26px;padding:0 10px}
+  .footer-note{color:var(--faint);font-size:13.5px;font-weight:600;text-align:center;margin-top:26px;padding:0 10px}
   /* Excel upload */
   .upload-box{border:1.5px dashed var(--field-border);background:var(--glass-soft);border-radius:18px;padding:18px;margin:6px 0 6px}
   .upload-box label{margin-top:0;display:flex;align-items:center;gap:8px}
@@ -214,7 +216,7 @@
   .drop-hint{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
   .drop-hint svg{width:16px;height:16px;flex:0 0 auto;opacity:.75}
   .field-actions{display:flex;gap:4px;align-items:center}
-  .time-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--faint);margin-top:7px}
+  .time-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:var(--faint);margin-top:7px}
   .time-meta:empty{display:none}
   .dist-wrap{margin-top:12px;display:none}
   .dist-wrap.show{display:block}
@@ -236,12 +238,12 @@
   .results-tools input[type="search"]{width:100%;border:1px solid var(--field-border);border-radius:999px;background:var(--field);color:var(--text);padding:10px 14px 10px 38px;font:inherit;font-size:14px;outline:none;min-height:42px}
   .results-tools input[type="search"]:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(56,150,220,.18)}
   .search-wrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;opacity:.55;pointer-events:none}
-  .tab .cnt{font-variant-numeric:tabular-nums;opacity:.75;font-weight:800;margin-left:2px}
+  .tab .cnt{font-variant-numeric:tabular-nums;opacity:1;font-weight:800;margin-left:2px}
   .kbd{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;border:1px solid var(--hairline);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--glass-strong);color:var(--muted);white-space:nowrap}
   .btn-retry{border-color:rgba(109,40,217,.45);color:var(--unk);background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo) 58%,transparent),var(--unk-bg)}
   .item .retry-one{flex:0 0 auto;border:1px solid rgba(109,40,217,.4);background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo) 58%,transparent),var(--unk-bg);box-shadow:inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(10px) saturate(1.6);-webkit-backdrop-filter:blur(10px) saturate(1.6);color:var(--unk);font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;cursor:pointer;min-height:34px;white-space:nowrap}
-  .item .retry-one:disabled{opacity:.45;cursor:not-allowed}
-  .item .rowno{font-size:11.5px;font-weight:700;color:var(--faint);white-space:nowrap}
+  .item .retry-one:disabled{cursor:not-allowed}
+  .item .rowno{font-size:11.5px;font-weight:800;color:var(--faint);white-space:nowrap}
   .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);z-index:60;max-width:min(520px,calc(100vw - 28px));background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:700;line-height:1.45;padding:12px 18px;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .22s ease, transform .22s ease;text-align:center}
   .toast.show{opacity:1;transform:translate(-50%,0)}
   @media (prefers-reduced-motion: reduce){.toast{transition:none}.dist-bar i{transition:none}}
@@ -322,6 +324,25 @@
   /* Hidden controls: kept in the DOM and fully functional (delay value,
      method, Recheck, backend probing) — just not visible on the page. */
   .hidden-ctl{display:none!important}
+  /* --- Text clarity: the glass blur only ever blurs what sits BEHIND a
+     surface (backdrop-filter); the text on a surface is never blurred,
+     faded or translucent. Every piece of text renders fully opaque in the
+     strong --text/--muted/--faint colors above, and the smallest labels
+     carry a little extra weight so nothing looks washed out on glass. --- */
+  body{text-rendering:optimizeLegibility}
+  ::placeholder{color:var(--muted);opacity:1;font-weight:600}
+  textarea::placeholder,input::placeholder{color:var(--muted);opacity:1}
+  .tagline{font-weight:600}
+  .pill{color:var(--text)}
+  .tab{color:var(--muted)}
+  .tab.active{color:var(--ink-text)}
+  .progress-meta,.now,.item .details,.steps,.empty{color:var(--muted)}
+  .notice{color:var(--text)}
+  .now strong,.steps strong,.empty strong{color:var(--text)}
+  .item .uname,.item a,.badge,.backend-status,.dist-legend,.file-info .meta,.drop-hint{opacity:1}
+  .drop-hint{font-weight:600}
+  .search-wrap svg{opacity:.85}
+  .drop-hint svg{opacity:.9}
 </style>
 </head>
 <body>
