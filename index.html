@@ -136,6 +136,7 @@
   .notice.warn{border-color:rgba(234,179,8,.45);background:var(--nf-bg)}
   .notice.error{border-color:rgba(249,115,22,.45);background:var(--susp-bg)}
   .notice.ok{border-color:rgba(34,197,94,.45);background:var(--live-bg)}
+  .notice.finished-note{display:none!important}
 
   /* help */
   details{border-top:1px solid var(--hairline);margin-top:14px;padding-top:2px}
@@ -379,7 +380,7 @@
     "http://localhost:5000",
     "http://127.0.0.1:1000",
     "http://localhost:1000",
-    "https://deaf-lottery-meet-dvd.trycloudflare.com"
+    "https://vol-hearings-shake-displaying.trycloudflare.com"
   ];
   var backendBase = null; // the base that answered most recently
   var backendState = "checking"; // checking | ok | bad | browser
@@ -959,7 +960,7 @@
         setBackendStatus("bad");
         showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
       } else if(!stopFlag && counts.LIVE > 0){
-        showNotice("ok", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
+        showNotice("ok finished-note", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
       } else if(modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
         showNotice("warn", "Everything came back UNKNOWN — when checking directly from the browser, X usually blocks it (CORS / login wall). Use the Backend API method instead.");
       }
