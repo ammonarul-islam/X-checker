@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
+<script>(function(){try{var t=localStorage.getItem("x-checker-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;}catch(e){try{var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(_){}}})();</script>
 <link rel="icon" href="data:," />
 <title>X Checker</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -42,6 +43,40 @@
       --bg-a:#1e3a5f; --bg-b:#3b2f16; --bg-c:#0f3532; --bg-base:#0c0e13;
     }
   }
+  /* Manual theme choice (set by the header toggle and remembered for the
+     next visit) always wins over the system setting above: these rules use
+     the same variables, only keyed off data-theme instead of the media
+     query, so every surface switches at once with no other change. */
+  :root[data-theme="light"]{
+    color-scheme:light;
+    --text:#101319; --muted:#3d4655; --faint:#576174;
+    --accent:#0f4c81; --accent-2:#0ea5a4;
+    --live:#15803d; --susp:#c2410c; --nf:#a16207; --unk:#6d28d9; --err:#475569;
+    --live-bg:rgba(34,197,94,.14); --susp-bg:rgba(249,115,22,.13); --nf-bg:rgba(234,179,8,.16); --unk-bg:rgba(139,92,246,.13); --err-bg:rgba(100,116,139,.13);
+    --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.78); --glass-soft:rgba(255,255,255,.42);
+    --glass-hi:rgba(255,255,255,.55); --glass-lo:rgba(255,255,255,.10); --glass-edge:rgba(255,255,255,.7);
+    --glass-border:rgba(255,255,255,.75); --hairline:rgba(23,26,33,.09);
+    --field:rgba(255,255,255,.72); --field-border:rgba(23,26,33,.14);
+    --ink:#111318; --ink-text:#ffffff;
+    --shadow:0 18px 50px rgba(31,41,55,.13), 0 2px 10px rgba(31,41,55,.06);
+    --shadow-sm:0 8px 24px rgba(31,41,55,.09);
+    --bg-a:#dbeafe; --bg-b:#fef3c7; --bg-c:#ccfbf1; --bg-base:#eef1f6;
+  }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --text:#ffffff; --muted:#ccd4e0; --faint:#a9b3c4;
+    --accent:#7cc4ff; --accent-2:#2dd4bf;
+    --live:#4ade80; --susp:#fb923c; --nf:#facc15; --unk:#c4b5fd; --err:#94a3b8;
+    --live-bg:rgba(74,222,128,.13); --susp-bg:rgba(251,146,60,.13); --nf-bg:rgba(250,204,21,.12); --unk-bg:rgba(196,181,253,.13); --err-bg:rgba(148,163,184,.13);
+    --glass:rgba(22,25,34,.58); --glass-strong:rgba(28,32,44,.78); --glass-soft:rgba(255,255,255,.06);
+    --glass-hi:rgba(255,255,255,.20); --glass-lo:rgba(255,255,255,.03); --glass-edge:rgba(255,255,255,.28);
+    --glass-border:rgba(255,255,255,.13); --hairline:rgba(255,255,255,.09);
+    --field:rgba(255,255,255,.06); --field-border:rgba(255,255,255,.16);
+    --ink:#f1f3f7; --ink-text:#111318;
+    --shadow:0 18px 50px rgba(0,0,0,.42), 0 2px 10px rgba(0,0,0,.3);
+    --shadow-sm:0 8px 24px rgba(0,0,0,.32);
+    --bg-a:#1e3a5f; --bg-b:#3b2f16; --bg-c:#0f3532; --bg-base:#0c0e13;
+  }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
   body{margin:0;color:var(--text);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;background:var(--bg-base);position:relative;overflow-x:hidden}
@@ -72,6 +107,21 @@
   .pill-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
   .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo) 58%,transparent),var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(14px) saturate(1.7);-webkit-backdrop-filter:blur(14px) saturate(1.7);box-shadow:inset 0 1px 0 var(--glass-edge),var(--shadow-sm)}
   .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 3px rgba(45,212,191,.18)}
+  /* Dark / light toggle — same liquid-glass recipe as the pills and
+     buttons, sitting in the header so it is the first control seen. */
+  .theme-row{display:flex;justify-content:center;margin-top:14px}
+  .theme-toggle{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:800;color:var(--text);padding:8px 16px;min-height:44px;border-radius:999px;cursor:pointer;
+    background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo) 58%,transparent),var(--glass);
+    border:1px solid var(--glass-border);backdrop-filter:blur(14px) saturate(1.7);-webkit-backdrop-filter:blur(14px) saturate(1.7);
+    box-shadow:inset 0 1px 0 var(--glass-edge),var(--shadow-sm)}
+  .theme-toggle svg{width:18px;height:18px;flex:0 0 auto;display:block}
+  .theme-toggle .icon-sun{display:none}
+  :root[data-theme="dark"] .theme-toggle .icon-sun{display:block}
+  :root[data-theme="dark"] .theme-toggle .icon-moon{display:none}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme]) .theme-toggle .icon-sun{display:block}
+    :root:not([data-theme]) .theme-toggle .icon-moon{display:none}
+  }
 
   /* glass cards */
   section.glass{background:var(--glass);border:1px solid var(--glass-border);border-radius:24px;padding:26px 24px 22px;margin-top:20px;box-shadow:var(--shadow);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5)}
@@ -353,6 +403,13 @@
     <div class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></div>
     <h1>X Checker</h1>
     <div class="pill-row"><span class="pill"><span class="dot"></span>Bulk check</span><span class="pill">Excel in &middot; Excel out</span><span class="pill">Full row details kept</span></div>
+    <div class="theme-row">
+      <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <span id="themeToggleLabel">Dark mode</span>
+      </button>
+    </div>
   </header>
 
   <!-- Input -->
@@ -512,6 +569,36 @@
   var results = []; // {username, status} — kept in check order, shown numbered 1, 2, 3…
   var running = false, stopFlag = false, filter = "ALL";
   var searchQuery = "", checkStartedAt = 0, toastTimer = null;
+
+  // ---- Dark / light toggle ----
+  // The head script has already set data-theme on <html> from the saved
+  // choice (or the system setting on a first visit), so the page opened in
+  // the right theme with no flash. This only wires the header button:
+  // one tap flips data-theme, which re-keys every CSS variable at once,
+  // and saves the choice so the next visit opens the same way.
+  var themeToggle = $("themeToggle"), themeToggleLabel = $("themeToggleLabel");
+  function currentTheme(){
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  }
+  function syncThemeToggle(){
+    if(!themeToggle) return;
+    var dark = currentTheme() === "dark";
+    themeToggle.setAttribute("aria-pressed", dark ? "true" : "false");
+    themeToggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    if(themeToggleLabel) themeToggleLabel.textContent = dark ? "Light mode" : "Dark mode";
+  }
+  function applyTheme(theme){
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.style.colorScheme = theme;
+    try { localStorage.setItem("x-checker-theme", theme); } catch(e){ /* toggle still works for this visit */ }
+    syncThemeToggle();
+  }
+  if(themeToggle){
+    themeToggle.addEventListener("click", function(){
+      applyTheme(currentTheme() === "dark" ? "light" : "dark");
+    });
+  }
+  syncThemeToggle();
 
   function showToast(msg){
     var t = $("toast"); if(!t) return;
