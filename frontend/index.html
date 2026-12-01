@@ -1,142 +1,1238 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>X Checker — Username Status Checker</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>X Checker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
-body{background:#0f1419;color:#e7e9ea;min-height:100vh;padding:24px}
-.wrap{max-width:960px;margin:0 auto}
-h1{font-size:28px}h1 span{color:#1d9bf0}
-.sub{color:#71767b;margin:6px 0 20px}
-.card{background:#16181c;border:1px solid #2f3336;border-radius:16px;padding:20px;margin-bottom:16px}
-label{display:block;font-size:13px;font-weight:700;color:#aab8c2;margin-bottom:6px}
-textarea,input{width:100%;background:#0f1419;color:#e7e9ea;border:1px solid #2f3336;border-radius:10px;padding:12px;font-size:14px;outline:none}
-textarea{height:160px;resize:vertical;font-family:monospace}
-textarea:focus,input:focus{border-color:#1d9bf0}
-.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
-.btn{padding:12px 20px;border:none;border-radius:999px;font-weight:700;cursor:pointer;font-size:15px}
-.btn-primary{background:#1d9bf0;color:#fff}.btn-secondary{background:#272c30;color:#e7e9ea;border:1px solid #2f3336}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
-.stat{background:#16181c;border:1px solid #2f3336;border-radius:14px;padding:14px;text-align:center;cursor:pointer}
-.stat b{font-size:26px;display:block}.stat span{font-size:12px;color:#71767b}
-.progress{height:10px;background:#272c30;border-radius:999px;overflow:hidden;margin:12px 0}
-.progress i{display:block;height:100%;background:#1d9bf0;width:0%}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:10px;text-align:left;border-bottom:1px solid #2f3336}
-.badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
-.LIVE{background:#00ba7c22;color:#00ba7c}.SUSPENDED{background:#f4212e22;color:#f4212e}
-.NOT_FOUND{background:#ffd40022;color:#ffd400}.UNKNOWN{background:#71767b22;color:#aab8c2}.ERROR{background:#f4212e22;color:#ff7a7a}
-.note{font-size:13px;color:#71767b;line-height:1.6}
-@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+  :root{
+    color-scheme: light dark;
+    --text:#171a21; --muted:#5b6472; --faint:#8a93a3;
+    --accent:#0f4c81; --accent-2:#0ea5a4;
+    --live:#15803d; --susp:#c2410c; --nf:#a16207; --unk:#6d28d9; --err:#64748b;
+    --live-bg:rgba(34,197,94,.14); --susp-bg:rgba(249,115,22,.13); --nf-bg:rgba(234,179,8,.16); --unk-bg:rgba(139,92,246,.13); --err-bg:rgba(100,116,139,.13);
+    --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.78); --glass-soft:rgba(255,255,255,.42);
+    --glass-border:rgba(255,255,255,.75); --hairline:rgba(23,26,33,.09);
+    --field:rgba(255,255,255,.72); --field-border:rgba(23,26,33,.14);
+    --ink:#111318; --ink-text:#ffffff;
+    --shadow:0 18px 50px rgba(31,41,55,.13), 0 2px 10px rgba(31,41,55,.06);
+    --shadow-sm:0 8px 24px rgba(31,41,55,.09);
+    --bg-a:#dbeafe; --bg-b:#fef3c7; --bg-c:#ccfbf1; --bg-base:#eef1f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --text:#f1f3f7; --muted:#a7b0bf; --faint:#7d8798;
+      --accent:#7cc4ff; --accent-2:#2dd4bf;
+      --live:#4ade80; --susp:#fb923c; --nf:#facc15; --unk:#c4b5fd; --err:#94a3b8;
+      --live-bg:rgba(74,222,128,.13); --susp-bg:rgba(251,146,60,.13); --nf-bg:rgba(250,204,21,.12); --unk-bg:rgba(196,181,253,.13); --err-bg:rgba(148,163,184,.13);
+      --glass:rgba(22,25,34,.58); --glass-strong:rgba(28,32,44,.78); --glass-soft:rgba(255,255,255,.06);
+      --glass-border:rgba(255,255,255,.13); --hairline:rgba(255,255,255,.09);
+      --field:rgba(255,255,255,.06); --field-border:rgba(255,255,255,.16);
+      --ink:#f1f3f7; --ink-text:#111318;
+      --shadow:0 18px 50px rgba(0,0,0,.42), 0 2px 10px rgba(0,0,0,.3);
+      --shadow-sm:0 8px 24px rgba(0,0,0,.32);
+      --bg-a:#1e3a5f; --bg-b:#3b2f16; --bg-c:#0f3532; --bg-base:#0c0e13;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--text);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;background:var(--bg-base);position:relative;overflow-x:hidden}
+  /* ambient background */
+  body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+    radial-gradient(720px 480px at 12% -6%, var(--bg-a) 0%, transparent 62%),
+    radial-gradient(680px 520px at 96% 8%, var(--bg-c) 0%, transparent 60%),
+    radial-gradient(760px 560px at 55% 108%, var(--bg-b) 0%, transparent 62%),
+    var(--bg-base)}
+  .bg-orbs{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+  .bg-orbs i{position:absolute;border-radius:50%;filter:blur(2px);opacity:.5}
+  .bg-orbs i:nth-child(1){width:340px;height:340px;left:-90px;top:16%;background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.85), rgba(125,211,252,.28) 68%);animation:drift 22s ease-in-out infinite alternate}
+  .bg-orbs i:nth-child(2){width:260px;height:260px;right:-70px;top:44%;background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.8), rgba(45,212,191,.26) 68%);animation:drift 26s ease-in-out infinite alternate-reverse}
+  .bg-orbs i:nth-child(3){width:180px;height:180px;left:56%;bottom:-70px;background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.75), rgba(251,191,36,.24) 68%);animation:drift 19s ease-in-out infinite alternate}
+  @keyframes drift{from{transform:translateY(0)}to{transform:translateY(-26px)}}
+  @media (prefers-reduced-motion: reduce){.bg-orbs i{animation:none} html{scroll-behavior:auto} .bar i{transition:none} .item{animation:none}}
+  button,select,input:not([type="checkbox"]){min-height:44px}
+  a{color:var(--accent)}
+  .wrap{max-width:800px;margin:0 auto;padding:30px 18px 56px}
+
+  /* header */
+  header{text-align:center;padding:14px 6px 24px}
+  .logo-mark{width:58px;height:58px;margin:0 auto 14px;border-radius:18px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 14px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.22)}
+  @media (prefers-color-scheme: dark){.logo-mark{background:#fff;color:#000;box-shadow:0 14px 30px rgba(0,0,0,.5)}}
+  .logo-mark svg{width:26px;height:26px;fill:currentColor;display:block}
+  header h1{font-family:"Outfit",sans-serif;font-size:38px;font-weight:800;line-height:1.1;margin:0;letter-spacing:-.02em}
+  .tagline{color:var(--muted);font-size:15.5px;margin:8px auto 0;max-width:520px}
+  .pill-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow-sm)}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 3px rgba(45,212,191,.18)}
+
+  /* glass cards */
+  section.glass{background:var(--glass);border:1px solid var(--glass-border);border-radius:24px;padding:26px 24px 22px;margin-top:20px;box-shadow:var(--shadow);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5)}
+  section.glass:first-of-type{margin-top:6px}
+  h2{font-family:"Outfit",sans-serif;font-size:22px;font-weight:700;margin:0 0 6px;line-height:1.25;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+  h2 .step-num{flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--shadow-sm)}
+  .hint{color:var(--muted);font-size:14.5px;margin:0 0 14px}
+  .hint.small{font-size:13.5px;margin:8px 0 0}
+  label{font-weight:700;font-size:14px;display:block;margin:16px 0 6px}
+  label:first-of-type{margin-top:0}
+
+  textarea,input[type="text"],input[type="url"],input[type="number"],select{
+    width:100%;border:1px solid var(--field-border);border-radius:14px;background:var(--field);color:var(--text);
+    padding:11px 14px;font:inherit;font-size:15px;outline:none;transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  textarea{min-height:168px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;line-height:1.7}
+  textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(56,150,220,.18)}
+  textarea:disabled{opacity:.55}
+  .field-meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:12px}
+  .field-meta .hint{margin:0}
+  .link-btn{background:none;border:0;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:6px 2px;min-height:36px;text-decoration:underline;text-underline-offset:3px}
+
+  .row{display:flex;gap:14px;flex-wrap:wrap}
+  .row > *{flex:1;min-width:180px}
+  .row .narrow{flex:0 0 170px;min-width:150px}
+
+  /* buttons */
+  .btn{border:1px solid var(--glass-border);border-radius:14px;padding:11px 20px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;background:var(--glass-strong);color:var(--text);box-shadow:var(--shadow-sm);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease}
+  .btn:hover:not(:disabled){transform:translateY(-1px)}
+  .btn:active:not(:disabled){transform:translateY(0)}
+  .btn-primary{background:var(--ink);color:var(--ink-text);border-color:transparent;box-shadow:0 12px 26px rgba(0,0,0,.22)}
+  .btn-quiet{background:var(--glass-strong)}
+  .btn-stop{border-color:rgba(194,65,12,.4);color:var(--susp)}
+  .btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+  .btn-sm{min-height:40px;padding:7px 14px;font-size:14px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .actions .btn{flex:1;min-width:140px}
+
+  /* progress */
+  .progress-wrap{margin-top:22px;display:none;background:var(--glass-soft);border:1px solid var(--hairline);border-radius:16px;padding:14px 16px 12px}
+  .progress-wrap.show{display:block}
+  .progress-meta{display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;color:var(--muted);margin-bottom:8px}
+  .bar{height:10px;background:var(--hairline);border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#0ea5a4,#0284c7);box-shadow:0 0 12px rgba(14,165,164,.45);transition:width .3s ease}
+  .now{margin:9px 0 2px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+  .now strong{color:var(--text)}
+
+  /* summary */
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:20px}
+  .stat{padding:13px 4px 11px;text-align:center;border-radius:16px;background:var(--glass-soft);border:1px solid var(--hairline)}
+  .stat b{display:block;font-family:"Outfit",sans-serif;font-size:23px;font-weight:800;line-height:1.15}
+  .stat span{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+  .stat.live b{color:var(--live)} .stat.susp b{color:var(--susp)} .stat.nf b{color:var(--nf)} .stat.unk b{color:var(--unk)}
+  @media (max-width:560px){
+    .stats{grid-template-columns:repeat(3,1fr)}
+    header h1{font-size:31px}
+    .wrap{padding:20px 12px 44px}
+    section.glass{padding:20px 16px 18px;border-radius:20px}
+  }
+
+  /* notices */
+  .notice{border:1px solid var(--hairline);border-radius:14px;background:var(--glass-strong);padding:12px 15px;font-size:14.5px;margin-top:16px;display:none;box-shadow:var(--shadow-sm)}
+  .notice.show{display:block}
+  .notice.warn{border-color:rgba(234,179,8,.45);background:var(--nf-bg)}
+  .notice.error{border-color:rgba(249,115,22,.45);background:var(--susp-bg)}
+  .notice.ok{border-color:rgba(34,197,94,.45);background:var(--live-bg)}
+
+  /* help */
+  details{border-top:1px solid var(--hairline);margin-top:14px;padding-top:2px}
+  details:first-of-type{margin-top:18px}
+  summary{cursor:pointer;font-weight:700;font-size:15px;padding:10px 0}
+  .steps{margin:4px 0 10px;padding-left:20px;color:var(--muted);font-size:14.5px}
+  .steps li{margin:5px 0} .steps strong{color:var(--text)}
+  code{background:var(--glass-soft);border:1px solid var(--hairline);border-radius:6px;padding:1px 6px;font-size:13px;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+  .mono{font-family:ui-monospace,Menlo,monospace}
+
+  /* results */
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+  .tab{border:1px solid var(--hairline);background:var(--glass-soft);color:var(--muted);padding:8px 14px;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;min-height:38px;border-radius:999px;transition:all .15s ease}
+  .tab.active{color:var(--ink-text);background:var(--ink);border-color:transparent}
+  .list{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+  .item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--glass-strong);border:1px solid var(--hairline);box-shadow:0 4px 14px rgba(31,41,55,.05);animation:pop .25s ease both}
+  @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .item .num{font-family:"Outfit",sans-serif;font-size:13px;font-weight:800;color:var(--faint);min-width:26px;height:26px;border-radius:8px;background:var(--glass-soft);border:1px solid var(--hairline);display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;flex:0 0 auto;padding:0 4px}
+  .item .who{flex:1 1 150px;min-width:0}
+  .item .uname{font-weight:700;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+  .item .details{color:var(--muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin-top:2px}
+  .item a{font-size:13px;font-weight:700;white-space:nowrap;padding:6px 2px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.04em;white-space:nowrap;padding:5px 10px;border-radius:999px;border:1px solid var(--hairline)}
+  .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 7px}
+  .b-LIVE{color:var(--live);background:var(--live-bg)} .b-SUSPENDED{color:var(--susp);background:var(--susp-bg)} .b-NOT_FOUND{color:var(--nf);background:var(--nf-bg)} .b-UNKNOWN{color:var(--unk);background:var(--unk-bg)} .b-ERROR{color:var(--err);background:var(--err-bg)}
+  .empty{padding:34px 14px;text-align:center;color:var(--muted);font-size:15px;border:1.5px dashed var(--field-border);border-radius:18px;background:var(--glass-soft)}
+  .empty strong{color:var(--text);display:block;font-family:"Outfit",sans-serif;font-size:17px;margin-bottom:4px}
+  .footer-note{color:var(--faint);font-size:13.5px;text-align:center;margin-top:26px;padding:0 10px}
+  /* Excel upload */
+  .upload-box{border:1.5px dashed var(--field-border);background:var(--glass-soft);border-radius:18px;padding:18px;margin:6px 0 6px}
+  .upload-box label{margin-top:0;display:flex;align-items:center;gap:8px}
+  .upload-box input[type="file"]{width:100%;border:1px solid var(--field-border);border-radius:12px;background:var(--field);color:var(--text);padding:9px 10px;font:inherit;font-size:14.5px;min-height:44px}
+  .file-info{display:none;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--live-bg);border:1px solid rgba(34,197,94,.3);font-size:14.5px}
+  .file-info.show{display:block}
+  .file-info strong{word-break:break-all}
+  .file-info .meta{color:var(--muted);font-size:13.5px;margin-top:2px}
+  .or-line{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:20px 0 2px}
+  .or-line::before,.or-line::after{content:"";flex:1;border-top:1px solid var(--hairline)}
+  /* --- upgrades: drag-drop, search, distribution, toast, status --- */
+  .upload-box{transition:border-color .18s ease, background .18s ease, box-shadow .18s ease}
+  .upload-box.drag-over{border-color:var(--accent-2);background:var(--live-bg);box-shadow:0 0 0 4px rgba(14,165,164,.16)}
+  .drop-hint{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
+  .drop-hint svg{width:16px;height:16px;flex:0 0 auto;opacity:.75}
+  .field-actions{display:flex;gap:4px;align-items:center}
+  .time-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--faint);margin-top:7px}
+  .time-meta:empty{display:none}
+  .dist-wrap{margin-top:12px;display:none}
+  .dist-wrap.show{display:block}
+  .dist-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--hairline);gap:2px}
+  .dist-bar i{display:block;height:100%;min-width:0;transition:width .4s ease}
+  .dist-bar .d-live{background:#22c55e}.dist-bar .d-susp{background:#f97316}.dist-bar .d-nf{background:#eab308}.dist-bar .d-unk{background:#8b5cf6}.dist-bar .d-err{background:#94a3b8}
+  .dist-legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:7px;font-size:12px;font-weight:700;color:var(--muted)}
+  .dist-legend span{display:inline-flex;align-items:center;gap:5px}
+  .dist-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .backend-status{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;border:1px solid var(--hairline);background:var(--glass-soft);color:var(--muted);vertical-align:middle}
+  .backend-status .sdot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+  .backend-status.ok{color:var(--live);border-color:rgba(34,197,94,.4);background:var(--live-bg)}
+  .backend-status.ok .sdot{background:var(--live);box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+  .backend-status.bad{color:var(--susp);border-color:rgba(249,115,22,.4);background:var(--susp-bg)}
+  .backend-status.bad .sdot{background:var(--susp);box-shadow:0 0 0 3px rgba(249,115,22,.18)}
+  .backend-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .results-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px}
+  .results-tools .search-wrap{flex:1;min-width:200px;position:relative}
+  .results-tools input[type="search"]{width:100%;border:1px solid var(--field-border);border-radius:999px;background:var(--field);color:var(--text);padding:10px 14px 10px 38px;font:inherit;font-size:14px;outline:none;min-height:42px}
+  .results-tools input[type="search"]:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(56,150,220,.18)}
+  .search-wrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;opacity:.55;pointer-events:none}
+  .tab .cnt{font-variant-numeric:tabular-nums;opacity:.75;font-weight:800;margin-left:2px}
+  .kbd{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;border:1px solid var(--hairline);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--glass-strong);color:var(--muted);white-space:nowrap}
+  .btn-retry{border-color:rgba(109,40,217,.45);color:var(--unk);background:var(--unk-bg)}
+  .item .retry-one{flex:0 0 auto;border:1px solid rgba(109,40,217,.4);background:var(--unk-bg);color:var(--unk);font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;cursor:pointer;min-height:34px;white-space:nowrap}
+  .item .retry-one:disabled{opacity:.45;cursor:not-allowed}
+  .item .rowno{font-size:11.5px;font-weight:700;color:var(--faint);white-space:nowrap}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);z-index:60;max-width:min(520px,calc(100vw - 28px));background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:700;line-height:1.45;padding:12px 18px;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .22s ease, transform .22s ease;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (prefers-reduced-motion: reduce){.toast{transition:none}.dist-bar i{transition:none}}
+  section.glass{animation:rise .45s ease both}
+  section.glass:nth-of-type(2){animation-delay:.06s} section.glass:nth-of-type(3){animation-delay:.12s}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){section.glass{animation:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<h1>X Checker <span>— Username Status</span></h1>
-<p class="sub">Hybrid method, matching the Python backend: Syndication API first, then HTML check on x.com.</p>
-<div class="card">
-<label>Usernames — one per line</label>
-<textarea id="input" placeholder="Siamqllk&#10;Samiz0ep&#10;Misuraui"></textarea>
-<div class="row">
-<button class="btn btn-primary" id="start">Start Check</button>
-<button class="btn btn-secondary" id="stop" disabled>Stop</button>
-<button class="btn btn-secondary" id="clear">Clear Results</button>
-<button class="btn btn-secondary" id="download">Download x_check_results.txt</button>
-</div>
-<div class="row">
-<div style="flex:1"><label>Delay between checks (seconds)</label><input id="delay" type="number" min="0" max="5" step="0.1" value="0.7"></div>
-<div style="flex:1"><label>Filter</label><select id="filter" style="width:100%;background:#0f1419;color:#e7e9ea;border:1px solid #2f3336;border-radius:10px;padding:12px"><option value="ALL">All</option><option>LIVE</option><option>SUSPENDED</option><option>NOT_FOUND</option><option>UNKNOWN</option><option>ERROR</option></select></div>
-</div>
-<div class="progress"><i id="bar"></i></div>
-<p class="sub" id="status">Ready. Paste usernames and press Start Check.</p>
-</div>
-<div class="stats" id="stats"></div>
-<div class="card">
-<table><thead><tr><th>#</th><th>Username</th><th>Status</th><th>Detail</th></tr></thead><tbody id="tbody"></tbody></table>
-<p class="note" id="empty">No results yet.</p>
-</div>
-<div class="card"><p class="note"><b>How it matches the backend:</b> 1) GET https://syndication.twitter.com/srv/timeline-profile/screen-name/{username} — if JSON has user or timeline entries → LIVE; if notFound → NOT_FOUND; if suspended → SUSPENDED; 429 → try HTML. 2) GET https://x.com/{username} — check suspended / not-found text, og:title, or login wall. 3) Random delay between checks to avoid blocks. <b>Browser note:</b> X blocks direct browser fetches (CORS / login wall), so in this frontend many checks will show UNKNOWN — for accurate results, run it with the Python backend, or set a backend API URL that proxies the same two checks.</p>
-<p class="note" style="margin-top:8px"><b>Backend API (optional):</b> <input id="api" value="http://127.0.0.1:5000/check?username=" placeholder="e.g. http://localhost:5000/check?username=" style="margin-top:6px"></p>
-</div>
-</div>
+<main class="wrap">
+
+<div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header>
+    <div class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></div>
+    <h1>X Checker</h1>
+    <div class="pill-row"><span class="pill"><span class="dot"></span>Bulk check</span><span class="pill">Excel in &middot; Excel out</span><span class="pill">Full row details kept</span></div>
+  </header>
+
+  <!-- Input -->
+  <section class="glass" aria-labelledby="inHead">
+    <h2 id="inHead"><span class="step-num">1</span>Add usernames</h2>
+    <p class="hint">Upload an Excel file, or write usernames below. A leading <span class="mono">@</span> is fine — it will be removed automatically. Duplicates are checked only once.</p>
+
+    <div class="upload-box" id="dropZone">
+      <label for="excelFile">Upload Excel file (.xlsx, .xls or .csv)</label>
+      <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
+      <p class="drop-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>You can also drag &amp; drop the file anywhere on this box.</p>
+      <p class="hint small">Only the usernames in <strong>column A</strong> will be checked. The other columns in each row will <strong>not</strong> be checked — they are kept as that username&rsquo;s details. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
+      <div class="file-info" id="fileInfo">
+        <strong id="fileName"></strong>
+        <div class="meta" id="fileMeta"></div>
+        <div class="meta" id="fileCols"></div>
+        <button class="link-btn" id="removeFileBtn" type="button">Remove file</button>
+      </div>
+    </div>
+
+    <div class="or-line">or type them manually</div>
+
+    <label for="usernames">Username list</label>
+    <textarea id="usernames" placeholder="Siamqllk&#10;Samiz0ep&#10;Misuraui&#10;Saniyef3" spellcheck="false"></textarea>
+    <div class="field-meta">
+      <span class="hint" id="countHint">0 usernames</span>
+      <span class="field-actions">
+        <button class="link-btn" id="pasteBtn" type="button">Paste from clipboard</button>
+        <button class="link-btn" id="clearInput" type="button">Clear</button>
+      </span>
+    </div>
+    <p class="hint small">Tip: press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> anywhere on this page to start the check.</p>
+
+    <div class="row">
+      <div>
+        <label for="delay">Delay between checks (milliseconds)</label>
+        <input type="number" id="delay" value="800" min="0" max="10000" step="100">
+      </div>
+      <div class="narrow">
+        <label for="mode">Method</label>
+        <select id="mode">
+          <option value="backend" selected>Backend API</option>
+          <option value="browser">Direct from browser</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="backend-row" style="margin-top:16px">
+      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
+      <button class="link-btn" id="backendRecheck" type="button">Recheck</button>
+    </div>
+    <p class="hint small" id="backendHint">Live checks need the backend running in Termux on this same phone: <span class="mono">python backend.py</span> — keep that Termux window open. The page finds the backend by itself on port 5000 or port 1000, whichever it is running on.</p>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="startBtn" type="button">Start Check</button>
+      <button class="btn btn-stop" id="stopBtn" type="button" disabled>Stop</button>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-meta"><span id="progressText">0 / 0</span><span id="progressPct">0%</span></div>
+      <div class="bar" role="progressbar" aria-label="Check progress"><i id="barFill"></i></div>
+      <p class="now" id="nowText"></p>
+      <div class="time-meta" id="timeMeta"></div>
+    </div>
+
+    <div class="stats" aria-label="Summary">
+      <div class="stat"><b id="stTotal">0</b><span>Total</span></div>
+      <div class="stat live"><b id="stLive">0</b><span>LIVE</span></div>
+      <div class="stat susp"><b id="stSusp">0</b><span>SUSPENDED</span></div>
+      <div class="stat nf"><b id="stNf">0</b><span>NOT FOUND</span></div>
+      <div class="stat unk"><b id="stUnk">0</b><span>UNKNOWN</span></div>
+      <div class="stat"><b id="stErr">0</b><span>ERROR</span></div>
+    </div>
+    <div class="dist-wrap" id="distWrap" aria-hidden="true">
+      <div class="dist-bar"><i class="d-live" id="distLive"></i><i class="d-susp" id="distSusp"></i><i class="d-nf" id="distNf"></i><i class="d-unk" id="distUnk"></i><i class="d-err" id="distErr"></i></div>
+      <div class="dist-legend">
+        <span><i style="background:#22c55e"></i>LIVE <span id="lgLive">0%</span></span>
+        <span><i style="background:#f97316"></i>SUSPENDED <span id="lgSusp">0%</span></span>
+        <span><i style="background:#eab308"></i>NOT FOUND <span id="lgNf">0%</span></span>
+        <span><i style="background:#8b5cf6"></i>UNKNOWN <span id="lgUnk">0%</span></span>
+        <span><i style="background:#94a3b8"></i>ERROR <span id="lgErr">0%</span></span>
+      </div>
+    </div>
+
+    <div class="notice" id="notice" role="status"></div>
+  </section>
+
+  <!-- Results -->
+  <section class="glass" aria-labelledby="resHead">
+    <h2 id="resHead"><span class="step-num">2</span>Results</h2>
+    <div class="results-tools">
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input type="search" id="resultSearch" placeholder="Search results by username…" aria-label="Search results by username">
+      </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Result filter">
+      <button class="tab active" data-filter="ALL" type="button">All <span class="cnt" data-cnt="ALL"></span></button>
+      <button class="tab" data-filter="LIVE" type="button">LIVE <span class="cnt" data-cnt="LIVE"></span></button>
+      <button class="tab" data-filter="SUSPENDED" type="button">SUSPENDED <span class="cnt" data-cnt="SUSPENDED"></span></button>
+      <button class="tab" data-filter="NOT_FOUND" type="button">NOT FOUND <span class="cnt" data-cnt="NOT_FOUND"></span></button>
+      <button class="tab" data-filter="UNKNOWN" type="button">UNKNOWN <span class="cnt" data-cnt="UNKNOWN"></span></button>
+      <button class="tab" data-filter="ERROR" type="button">ERROR <span class="cnt" data-cnt="ERROR"></span></button>
+    </div>
+
+    <div class="list" id="resultList">
+      <div class="empty"><strong>No results yet</strong>Enter usernames above and press Start Check — results will appear here one by one, each with its number.</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="liveExcelBtn" type="button" disabled>Download LIVE Excel (.xlsx)</button>
+      <button class="btn btn-quiet" id="fullExcelBtn" type="button" disabled>Download Excel — all except SUSPENDED (.xlsx)</button>
+    </div>
+    <div class="actions">
+      <button class="btn btn-retry" id="retryBtn" type="button" disabled>Retry UNKNOWN &amp; ERROR (0)</button>
+    </div>
+    <p class="hint small">Retrying is safe: a re-checked username is updated <strong>in its exact same place</strong> — it keeps its original number on this page, and in the Excel downloads it stays in its <strong>original row from your file</strong> (shown as &ldquo;Original Row&rdquo;). Nothing is moved to the end and nothing is renumbered.</p>
+    <div class="actions">
+      <button class="btn btn-quiet" id="downloadBtn" type="button" disabled>Download x_check_results.txt</button>
+      <button class="btn btn-quiet" id="copyLiveBtn" type="button" disabled>Copy LIVE only</button>
+    </div>
+    <div class="actions">
+      <button class="btn btn-quiet" id="clearResultsBtn" type="button" disabled>Clear results</button>
+    </div>
+    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with all of their details. The other Excel contains every checked username <strong>except SUSPENDED</strong> — SUSPENDED usernames are never included in any Excel file from this page; they are only counted and shown in the results above. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
+    <p class="hint small" id="copyMsg"></p>
+  </section>
+
+  <p class="footer-note">If the backend is off or the Termux window is closed, checks will not work — run <span class="mono">python backend.py</span> again in Termux. The page finds it automatically on port 5000 or port 1000.</p>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
-const $=id=>document.getElementById(id);
-const CATS=["LIVE","SUSPENDED","NOT_FOUND","UNKNOWN","ERROR"];
-let results=[], stopped=false, running=false;
-function render(){
- const f=$("filter").value;
- const list=results.filter(r=>f==="ALL"||r.status===f);
- $("tbody").innerHTML=list.map((r,i)=>`<tr><td>${r.i}</td><td>@${r.user}</td><td><span class="badge ${r.status}">${r.status}</span></td><td>${r.detail||""}</td></tr>`).join("");
- $("empty").style.display=list.length?"none":"block";
- const c={}; CATS.forEach(k=>c[k]=results.filter(r=>r.status===k).length);
- $("stats").innerHTML=CATS.map(k=>`<div class="stat" onclick="document.getElementById('filter').value='${k}';render()"><b>${c[k]}</b><span>${k}</span></div>`).join("");
-}
-render();
-$("filter").addEventListener("change",render);
-$("clear").onclick=()=>{results=[];render();$("status").textContent="Cleared.";$("bar").style.width="0%";};
-$("stop").onclick=()=>{stopped=true;};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function checkSyndication(u){
- try{
-  const r=await fetch(`https://syndication.twitter.com/srv/timeline-profile/screen-name/${u}?t=${Date.now()}`);
-  if(r.status===429) return "BLOCKED";
-  if(r.status===200){
-   const t=await r.text();
-   try{const d=JSON.parse(t);const p=d.props?.pageProps||{};const tl=p.timeline||{};const user=p.user||tl.user||d.user;
-    if(user) return "LIVE"; if((tl.entries||[]).length) return "LIVE";
-    if(p.notFound||d.notFound) return "NOT_FOUND"; if(p.suspended||d.suspended) return "SUSPENDED";
-   }catch(e){}
-   const l=t.toLowerCase();
-   if(l.includes("account suspended")) return "SUSPENDED";
-   if(l.includes("doesn")) return "NOT_FOUND";
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var ta = $("usernames"), delayInput = $("delay"), modeSel = $("mode");
+  // Backend endpoints are kept internal only — there is no address box on
+  // the page. The backend has been run on two different ports (5000 and
+  // 1000) and under two loopback spellings, so ALL of them are kept here
+  // and the page automatically uses whichever one actually answers. That
+  // mismatch — backend running on one port, page looking on another — is
+  // what made every check come back ERROR while Termux looked fine.
+  var BACKEND_BASES = [
+    "http://127.0.0.1:5000",
+    "http://localhost:5000",
+    "http://127.0.0.1:1000",
+    "http://localhost:1000"
+  ];
+  var backendBase = null; // the base that answered most recently
+  var backendState = "checking"; // checking | ok | bad | browser
+  var startBtn = $("startBtn"), stopBtn = $("stopBtn");
+  var listEl = $("resultList"), notice = $("notice");
+  var results = []; // {username, status} — kept in check order, shown numbered 1, 2, 3…
+  var running = false, stopFlag = false, filter = "ALL";
+  var searchQuery = "", checkStartedAt = 0, toastTimer = null;
+
+  function showToast(msg){
+    var t = $("toast"); if(!t) return;
+    t.textContent = msg; t.classList.add("show");
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3400);
   }
-  return "UNKNOWN";
- }catch(e){return "ERROR";}
-}
-async function checkHtml(u){
- try{
-  const r=await fetch(`https://x.com/${u}`);
-  const t=(await r.text()).toLowerCase();
-  if(t.includes("account suspended")) return "SUSPENDED";
-  if(t.includes("doesn")&&t.includes("exist")) return "NOT_FOUND";
-  if(r.status===404) return "NOT_FOUND";
-  if(t.includes('property="og:title"')&&t.includes("@"+u.toLowerCase())) return "LIVE";
-  if(t.includes("log in to x")) return "LOGIN_WALL";
-  return "UNKNOWN";
- }catch(e){return "ERROR";}
-}
-$("start").onclick=async()=>{
- if(running) return; running=true; stopped=false;
- $("start").disabled=true; $("stop").disabled=false;
- const users=$("input").value.split(/\n/).map(s=>s.trim()).filter(Boolean);
- const api=$("api").value.trim();
- results=[]; render();
- const dly=parseFloat($("delay").value||"0.7");
- for(let i=0;i<users.length;i++){
-  if(stopped) break;
-  const u=users[i]; $("status").textContent=`Checking ${i+1}/${users.length} — @${u}`;
-  let s="UNKNOWN", detail="Syndication + HTML";
-  if(api){ try{const r=await fetch(api+encodeURIComponent(u)); const j=await r.json(); s=j.status||"UNKNOWN"; detail=j.detail||detail;}catch(e){s="ERROR";detail="Backend API failed";} }
-  else{
-   s=await checkSyndication(u);
-   if(["BLOCKED","UNKNOWN","ERROR"].includes(s)){ const h=await checkHtml(u); s=(h==="LOGIN_WALL")?"UNKNOWN":h; detail="HTML fallback"; }
-   else detail="Syndication";
+  function fmtTime(ms){
+    var s = Math.max(0, Math.round(ms / 1000));
+    if(s < 60) return s + "s";
+    return Math.floor(s / 60) + "m " + (s % 60) + "s";
   }
-  if(!CATS.includes(s)) s="UNKNOWN";
-  results.push({i:i+1,user:u,status:s,detail}); render();
-  $("bar").style.width=Math.round(((i+1)/users.length)*100)+"%";
-  await sleep(dly*1000+Math.random()*300);
- }
- $("status").textContent=stopped?"Stopped.":"Check complete.";
- $("start").disabled=false; $("stop").disabled=true; running=false;
-};
-$("download").onclick=()=>{
- let out=""; CATS.forEach(k=>{const n=results.filter(r=>r.status===k); out+=`\n=== ${k} (${n.length}) ===\n`; n.forEach(r=>out+=r.user+"\n");});
- const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([out],{type:"text/plain"})); a.download="x_check_results.txt"; a.click();
-};
+  var counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
+  // Excel import: full original rows keyed by lowercase username.
+  // Only column A is ever checked; the rest of the row is details for export.
+  var importedHeaders = null; // array or null
+  var importedRowByUser = {}; // lowercase username -> first original row (array), for the on-page details line
+  var importedRowsAll = []; // every original row in file order: {key, row} — duplicates kept, nothing dropped
+  var importedColCount = 0;
+  var importedFileName = "";
+
+  function parseUsernames(){
+    var seen = {}, out = [];
+    ta.value.split(/\r?\n/).forEach(function(line){
+      var u = line.trim().replace(/^@+/, "").replace(/\s+/g, "");
+      if(!u) return;
+      var key = u.toLowerCase();
+      if(seen[key]) return;
+      seen[key] = 1; out.push(u);
+    });
+    return out;
+  }
+  function updateCountHint(){ $("countHint").textContent = parseUsernames().length + " usernames"; }
+  ta.addEventListener("input", updateCountHint);
+  $("clearInput").addEventListener("click", function(){ ta.value=""; updateCountHint(); ta.focus(); });
+
+  // ---- Excel / CSV import (column A only) ----
+  function cleanUsername(v){
+    if(v === null || v === undefined) return "";
+    return String(v).trim().replace(/^@+/, "").replace(/\s+/g, "");
+  }
+  function isHeaderRow(row){
+    if(!row || !row.length) return false;
+    var a = String(row[0] === null || row[0] === undefined ? "" : row[0]).trim().toLowerCase();
+    return ["username","user name","usernames","user","handle","x username","x user name","@username","name"].indexOf(a) > -1;
+  }
+  function colLetter(i){
+    var s = "";
+    i = i + 1;
+    while(i > 0){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+  function exportWidth(){
+    return Math.max(importedColCount, importedHeaders ? importedHeaders.length : 0, 1);
+  }
+  function columnNames(){
+    // The name of every column that will come back in the downloads.
+    var names = [], w = exportWidth();
+    for(var c = 0; c < w; c++){
+      var h = importedHeaders && importedHeaders[c] !== undefined && importedHeaders[c] !== null ? String(importedHeaders[c]).trim() : "";
+      names.push(h || (c === 0 ? "Username" : "Column " + colLetter(c)));
+    }
+    return names;
+  }
+  function applyImportedRows(allRows, fileName){
+    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = fileName || "";
+    var start = 0;
+    if(allRows.length && isHeaderRow(allRows[0])){
+      importedHeaders = allRows[0].slice();
+      start = 1;
+    }
+    var names = [], seen = {}, emptySkipped = 0, dupRows = 0;
+    for(var i = start; i < allRows.length; i++){
+      var row = allRows[i] || [];
+      if(row.length > importedColCount) importedColCount = row.length;
+      var u = cleanUsername(row[0]);
+      if(!u){ emptySkipped++; continue; }
+      var key = u.toLowerCase();
+      // rowNo = the exact row number in the uploaded file (header counts as row 1,
+      // so the first data row is row 2). It never changes, even after a retry.
+      importedRowsAll.push({ key: key, row: row.slice(), rowNo: i + 1 }); // every row kept, duplicates included
+      if(seen[key]){ dupRows++; continue; } // checked once, but all of its rows stay for the download
+      seen[key] = 1;
+      importedRowByUser[key] = row.slice();
+      names.push(u);
+    }
+    if(importedHeaders && importedHeaders.length > importedColCount) importedColCount = importedHeaders.length;
+    if(!names.length){
+      clearImported(false);
+      showNotice("warn", "No usernames were found in column A of that file. Put one username per row in the first column and try again.");
+      return;
+    }
+    ta.value = names.join("\n");
+    updateCountHint();
+    $("fileName").textContent = fileName;
+    $("fileMeta").textContent = names.length + " usernames found in column A · " + importedRowsAll.length + " rows kept with all their details" +
+      (dupRows ? " · " + dupRows + " extra row" + (dupRows === 1 ? "" : "s") + " for usernames that appear more than once (kept for the download, checked once)" : "") +
+      (emptySkipped ? " · " + emptySkipped + " empty rows skipped" : "") +
+      ". Only column A will be checked.";
+    $("fileCols").textContent = "Columns kept from your file: " + columnNames().join(" · ");
+    $("fileInfo").classList.add("show");
+    showNotice("ok", "File loaded: " + names.length + " usernames from column A are ready, and every row and column from " + (fileName || "the file") + " is kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details, and SUSPENDED usernames are never put into an Excel file.");
+  }
+  function clearImported(clearList){
+    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = "";
+    var fi = $("excelFile"); if(fi) fi.value = "";
+    $("fileInfo").classList.remove("show");
+    $("fileName").textContent = ""; $("fileMeta").textContent = ""; $("fileCols").textContent = "";
+    if(clearList){ ta.value = ""; updateCountHint(); }
+  }
+  function parseCsvText(text){
+    // Small fallback CSV parser (used only if the SheetJS library failed to load).
+    var rows = [], row = [], cur = "", inQ = false;
+    for(var i = 0; i < text.length; i++){
+      var c = text[i];
+      if(inQ){
+        if(c === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else inQ = false; }
+        else cur += c;
+      } else if(c === '"'){ inQ = true; }
+      else if(c === ","){ row.push(cur); cur = ""; }
+      else if(c === "\n"){ row.push(cur); rows.push(row); row = []; cur = ""; }
+      else if(c !== "\r"){ cur += c; }
+    }
+    if(cur !== "" || row.length){ row.push(cur); rows.push(row); }
+    return rows;
+  }
+  // ---- SheetJS loading with a second-chance CDN ----
+  // The library is loaded from cdnjs in the page head. If that load failed
+  // (no connection, blocked CDN), retry from another CDN on demand so that
+  // reading and writing Excel files still works.
+  function loadScriptOnce(src){
+    return new Promise(function(resolve, reject){
+      var s = document.createElement("script");
+      s.src = src; s.async = true;
+      s.onload = function(){ resolve(); };
+      s.onerror = function(){ reject(new Error("load failed")); };
+      document.head.appendChild(s);
+    });
+  }
+  var xlsxRetry = null;
+  function ensureXLSX(){
+    if(window.XLSX) return Promise.resolve(true);
+    if(!xlsxRetry){
+      xlsxRetry = loadScriptOnce("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js")
+        .catch(function(){ return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"); })
+        .then(function(){ return !!window.XLSX; })
+        .catch(function(){ return false; });
+    }
+    return xlsxRetry;
+  }
+
+  $("excelFile").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    if(!file) return;
+    var input = this;
+    var isCsv = /\.csv$/i.test(file.name);
+    if(!window.XLSX && !isCsv){
+      showNotice("warn", "Loading the Excel library — one moment…");
+      ensureXLSX().then(function(ok){
+        if(!ok){
+          showNotice("error", "The Excel library could not be loaded — check your internet connection and reload the page, or save the file as .csv and upload that instead.");
+          input.value = "";
+          return;
+        }
+        readExcelFile(file, input);
+      });
+      return;
+    }
+    readExcelFile(file, input);
+  });
+  function readExcelFile(file, input){
+    var reader = new FileReader();
+    reader.onerror = function(){ showNotice("error", "That file could not be read. Try a different .xlsx, .xls or .csv file."); };
+    reader.onload = function(){
+      try {
+        var rows;
+        if(window.XLSX){
+          var wb = XLSX.read(new Uint8Array(reader.result), { type: "array" });
+          // Read every sheet that has data — not just the first one, which may
+          // be empty — and combine them so no rows or details are left behind.
+          rows = [];
+          wb.SheetNames.forEach(function(sheetName){
+            var ws = wb.Sheets[sheetName];
+            if(!ws) return;
+            var sheetRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+            var hasData = sheetRows.some(function(r){ return r && r.some(function(cell){ return String(cell === null || cell === undefined ? "" : cell).trim() !== ""; }); });
+            if(!hasData) return;
+            var s = 0;
+            if(sheetRows.length && isHeaderRow(sheetRows[0])){
+              if(!rows.length) rows.push(sheetRows[0].slice()); // keep the first sheet's header row
+              s = 1; // a later sheet's own header row is not data
+            }
+            for(var i = s; i < sheetRows.length; i++) rows.push(sheetRows[i]);
+          });
+          if(!rows.length) throw new Error("empty");
+        } else {
+          rows = parseCsvText(String(reader.result || ""));
+        }
+        applyImportedRows(rows, file.name);
+      } catch(e){
+        showNotice("error", "That file could not be understood as a spreadsheet. Make sure it is a real .xlsx, .xls or .csv file with usernames in column A.");
+      }
+    };
+    if(window.XLSX) reader.readAsArrayBuffer(file); else reader.readAsText(file);
+  }
+  $("removeFileBtn").addEventListener("click", function(){
+    clearImported(false);
+    hideNotice();
+    showNotice("warn", "File removed. The usernames stay in the list below and can still be checked, but the Excel downloads will no longer include the file\u2019s row details.");
+  });
+
+  function showNotice(type, msg){
+    notice.className = "notice show " + type;
+    notice.textContent = msg;
+  }
+  function hideNotice(){ notice.className = "notice"; notice.textContent=""; }
+
+  function normalizeStatus(raw){
+    if(!raw) return "UNKNOWN";
+    var s = String(raw).toUpperCase().trim();
+    if(s.indexOf("LIVE") === 0) return "LIVE";
+    if(s.indexOf("SUSPEND") === 0) return "SUSPENDED";
+    if(s.indexOf("NOT_FOUND") === 0 || s.indexOf("NOT FOUND") === 0) return "NOT_FOUND";
+    if(s.indexOf("ERROR") === 0 || s.indexOf("BLOCKED") === 0) return "ERROR";
+    return "UNKNOWN"; // LOGIN_WALL and anything else
+  }
+
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  function fetchWithTimeout(url, ms){
+    var ctrl = new AbortController();
+    var t = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
+    // Deliberately a "simple request": no custom headers. A custom header
+    // (e.g. Accept: application/json) forces a CORS preflight (OPTIONS)
+    // before the real GET, and a small local backend that does not answer
+    // that preflight the way the browser wants makes EVERY check fail
+    // before it even starts — the page then shows ERROR for everything.
+    return fetch(url, { signal: ctrl.signal })
+      .finally(function(){ clearTimeout(t); });
+  }
+
+  // ---- Backend status pill ----
+  function setBackendStatus(state){
+    backendState = state;
+    var pill = $("backendStatus"), txt = $("backendStatusText");
+    if(!pill || !txt) return;
+    pill.classList.remove("ok"); pill.classList.remove("bad");
+    if(state === "ok"){
+      pill.classList.add("ok");
+      var port = backendBase ? backendBase.split(":").pop() : "";
+      txt.textContent = "Backend: Connected" + (port ? " (port " + port + ")" : "") + " — ready to check.";
+    } else if(state === "bad"){
+      pill.classList.add("bad");
+      txt.textContent = "Backend: Not reachable — open Termux, run python backend.py, keep it running, then tap Recheck.";
+    } else if(state === "browser"){
+      txt.textContent = "Direct from browser — no backend needed.";
+    } else {
+      txt.textContent = "Backend: checking…";
+    }
+  }
+  function probeBackend(){
+    if(modeSel.value !== "backend"){ setBackendStatus("browser"); return Promise.resolve(false); }
+    setBackendStatus("checking");
+    var order = BACKEND_BASES.slice();
+    if(backendBase){
+      order = [backendBase].concat(order.filter(function(b){ return b !== backendBase; }));
+    }
+    var p = Promise.reject(new Error("start"));
+    order.forEach(function(base){
+      p = p.catch(function(){
+        return fetchWithTimeout(base + "/", 4000).then(function(res){
+          if(!res) throw new Error("empty response");
+          backendBase = base;
+          setBackendStatus("ok");
+          return true;
+        });
+      });
+    });
+    return p.catch(function(){ setBackendStatus("bad"); return false; });
+  }
+  $("backendRecheck").addEventListener("click", function(){ probeBackend(); });
+  modeSel.addEventListener("change", function(){ probeBackend(); });
+
+  // ---- Backend check ----
+  function backendCheckAt(base, username){
+    var url = base + "/check?username=" + encodeURIComponent(username);
+    return fetchWithTimeout(url, 15000).then(function(res){
+      return res.text().then(function(text){
+        try {
+          var data = JSON.parse(text);
+          var raw = data.status || data.result || data.state || data.check || "";
+          if(!raw && typeof data === "string") raw = data;
+          return normalizeStatus(raw);
+        } catch(e){
+          return normalizeStatus(text);
+        }
+      });
+    });
+  }
+  function checkViaBackend(username){
+    // Use the base that answered last time; if it fails at the network
+    // level, rediscover the backend across every known port/spelling
+    // before giving up and reporting ERROR.
+    var tried = {};
+    function tryBase(base){
+      tried[base] = 1;
+      return backendCheckAt(base, username).then(function(status){
+        backendBase = base;
+        setBackendStatus("ok");
+        return status;
+      });
+    }
+    var first = backendBase ? tryBase(backendBase) : Promise.reject(new Error("no known base"));
+    return first.catch(function(){
+      var rest = BACKEND_BASES.filter(function(b){ return !tried[b]; });
+      var p = Promise.reject(new Error("start"));
+      rest.forEach(function(base){ p = p.catch(function(){ return tryBase(base); }); });
+      return p.catch(function(){ setBackendStatus("bad"); return "ERROR"; });
+    });
+  }
+
+  // ---- Direct browser check (hybrid: syndication, then HTML) ----
+  var SUSP = ["account suspended","this account has been suspended","account is suspended","temporarily restricted"];
+  var NF = ["this account doesn\u2019t exist","this account doesn't exist","hmm...this page doesn\u2019t exist","try searching for another"];
+  function checkViaBrowser(username){
+    var url = "https://syndication.twitter.com/srv/timeline-profile/screen-name/" + encodeURIComponent(username) + "?t=" + Date.now();
+    return fetchWithTimeout(url, 15000).then(function(r){ return r.text(); }).then(function(body){
+      try {
+        var data = JSON.parse(body);
+        var props = data.props || {}, pp = props.pageProps || {};
+        var timeline = pp.timeline || {};
+        var userObj = pp.user || timeline.user || data.user;
+        if(userObj || (timeline.entries && timeline.entries.length)) return "LIVE";
+        if(pp.notFound || data.notFound) return "NOT_FOUND";
+        if(pp.suspended || data.suspended) return "SUSPENDED";
+      } catch(e){}
+      var low = (body || "").toLowerCase();
+      for(var i=0;i<SUSP.length;i++) if(low.indexOf(SUSP[i])>-1) return "SUSPENDED";
+      for(var j=0;j<NF.length;j++) if(low.indexOf(NF[j])>-1) return "NOT_FOUND";
+      return "UNKNOWN";
+    }).catch(function(){
+      return "UNKNOWN";
+    });
+  }
+
+  function recomputeCounts(){
+    counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
+    results.forEach(function(r){ counts[r.status] = (counts[r.status] || 0) + 1; });
+  }
+  function sortedResults(){
+    // Always work in original-number order, never in "last updated" order.
+    return results.slice().sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
+  }
+  function rowNosForUser(username){
+    var key = username.toLowerCase(), out = [];
+    importedRowsAll.forEach(function(entry){ if(entry.key === key) out.push(entry.rowNo); });
+    return out;
+  }
+
+  function renderStats(){
+    $("stTotal").textContent = results.length;
+    $("stLive").textContent = counts.LIVE;
+    $("stSusp").textContent = counts.SUSPENDED;
+    $("stNf").textContent = counts.NOT_FOUND;
+    $("stUnk").textContent = counts.UNKNOWN;
+    $("stErr").textContent = counts.ERROR;
+    // Counts inside the filter tabs
+    var cntMap = { ALL: results.length, LIVE: counts.LIVE, SUSPENDED: counts.SUSPENDED, NOT_FOUND: counts.NOT_FOUND, UNKNOWN: counts.UNKNOWN, ERROR: counts.ERROR };
+    document.querySelectorAll("[data-cnt]").forEach(function(el){
+      var v = cntMap[el.getAttribute("data-cnt")] || 0;
+      el.textContent = v ? "(" + v + ")" : "";
+    });
+    // Distribution bar under the summary tiles
+    var total = results.length;
+    $("distWrap").classList.toggle("show", total > 0);
+    if(total > 0){
+      var pairs = [["Live", counts.LIVE], ["Susp", counts.SUSPENDED], ["Nf", counts.NOT_FOUND], ["Unk", counts.UNKNOWN], ["Err", counts.ERROR]];
+      pairs.forEach(function(p){
+        var pct = Math.round(p[1] / total * 100);
+        $("dist" + p[0]).style.width = (p[1] ? Math.max(2, pct) : 0) + "%";
+        $("lg" + p[0]).textContent = pct + "%";
+      });
+    }
+    var has = results.length > 0;
+    $("downloadBtn").disabled = !has;
+    $("fullExcelBtn").disabled = (results.length - counts.SUSPENDED) === 0; // SUSPENDED is never exported to Excel, so it alone cannot enable this download
+    $("clearResultsBtn").disabled = !has;
+    $("copyLiveBtn").disabled = counts.LIVE === 0;
+    $("liveExcelBtn").disabled = counts.LIVE === 0;
+    var retryCount = counts.UNKNOWN + counts.ERROR;
+    var retryBtn = $("retryBtn");
+    if(retryBtn){
+      retryBtn.disabled = running || retryCount === 0;
+      retryBtn.textContent = "Retry UNKNOWN & ERROR (" + retryCount + ")";
+    }
+  }
+
+  function detailsText(username){
+    // The details from the username's own row in the uploaded file (columns B onward).
+    var src = importedRowByUser[username.toLowerCase()];
+    if(!src) return "";
+    var parts = [];
+    for(var c = 1; c < src.length; c++){
+      var v = src[c] === null || src[c] === undefined ? "" : String(src[c]).trim();
+      if(!v) continue;
+      var h = importedHeaders && importedHeaders[c] !== undefined && importedHeaders[c] !== null ? String(importedHeaders[c]).trim() : "";
+      parts.push(h ? h + ": " + v : v);
+    }
+    return parts.join(" · ");
+  }
+
+  function badgeLabel(s){
+    return { LIVE:"LIVE", SUSPENDED:"SUSPENDED", NOT_FOUND:"NOT FOUND", UNKNOWN:"UNKNOWN", ERROR:"ERROR" }[s] || s;
+  }
+
+  function renderList(){
+    if(!results.length){
+      listEl.innerHTML = '<div class="empty"><strong>No results yet</strong>Enter usernames above and press Start Check — results will appear here one by one, each with its number.</div>';
+      return;
+    }
+    // Keep each result's original number (r.seq, fixed at first check),
+    // even when a filter, a search, or a retry is applied. A retry updates
+    // the status in place — the number never changes.
+    var items = [];
+    results.forEach(function(r, i){
+      if(filter !== "ALL" && r.status !== filter) return;
+      if(searchQuery && r.username.toLowerCase().indexOf(searchQuery) === -1) return;
+      items.push({ r:r, n:(r.seq || i + 1), idx:i });
+    });
+    items.sort(function(a, b){ return a.n - b.n; });
+    if(!items.length){
+      listEl.innerHTML = searchQuery
+        ? '<div class="empty"><strong>No match for &ldquo;' + searchQuery.replace(/</g, "&lt;") + '&rdquo;</strong>Try a different search, or clear the search box.</div>'
+        : '<div class="empty"><strong>Nothing in this category</strong>Try another filter.</div>';
+      return;
+    }
+    listEl.innerHTML = "";
+    items.forEach(function(it){
+      var r = it.r;
+      var div = document.createElement("div"); div.className = "item";
+      var num = document.createElement("span"); num.className = "num"; num.textContent = it.n + ".";
+      var who = document.createElement("div"); who.className = "who";
+      var name = document.createElement("span"); name.className = "uname"; name.textContent = "@" + r.username;
+      who.appendChild(name);
+      // Only the username is shown here. The rest of the username's row
+      // from the uploaded file (all other columns) is not displayed on the
+      // page — it appears only in the Excel downloads.
+      var badge = document.createElement("span"); badge.className = "badge b-" + r.status; badge.textContent = badgeLabel(r.status);
+      var link = document.createElement("a"); link.href = "https://x.com/" + encodeURIComponent(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = "View on X ↗";
+      div.appendChild(num); div.appendChild(who);
+      var rowNos = rowNosForUser(r.username);
+      div.appendChild(badge);
+      if((r.status === "UNKNOWN" || r.status === "ERROR")){
+        var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
+        rb.disabled = running;
+        rb.title = "Re-check this one — it keeps No. " + it.n + (rowNos.length ? " and file row " + rowNos.join(", ") : "");
+        (function(idx){ rb.addEventListener("click", function(){ startRetry([idx]); }); })(it.idx);
+        div.appendChild(rb);
+      }
+      div.appendChild(link);
+      listEl.appendChild(div);
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(function(tab){
+    tab.addEventListener("click", function(){
+      document.querySelectorAll(".tab").forEach(function(t){ t.classList.remove("active"); });
+      tab.classList.add("active");
+      filter = tab.getAttribute("data-filter");
+      renderList();
+    });
+  });
+
+  // ---- Result search ----
+  $("resultSearch").addEventListener("input", function(){
+    searchQuery = this.value.trim().toLowerCase().replace(/^@+/, "");
+    renderList();
+  });
+
+  // ---- Paste usernames from clipboard ----
+  $("pasteBtn").addEventListener("click", function(){
+    if(!navigator.clipboard || !navigator.clipboard.readText){
+      showNotice("warn", "This browser does not allow reading the clipboard here — paste into the box with your keyboard instead.");
+      ta.focus(); return;
+    }
+    navigator.clipboard.readText().then(function(text){
+      if(!text || !text.trim()){ showToast("The clipboard is empty — nothing to paste."); return; }
+      ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" + text.trim() : text.trim();
+      updateCountHint();
+      showToast("Pasted — " + parseUsernames().length + " usernames in the list now.");
+    }).catch(function(){
+      showNotice("warn", "Clipboard access was blocked by the browser — paste into the box with your keyboard instead.");
+      ta.focus();
+    });
+  });
+
+  // ---- Drag & drop the Excel file onto the upload box ----
+  var dropZone = $("dropZone"), fileInput = $("excelFile");
+  ["dragenter", "dragover"].forEach(function(ev){
+    dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.add("drag-over"); });
+  });
+  ["dragleave", "drop"].forEach(function(ev){
+    dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.remove("drag-over"); });
+  });
+  dropZone.addEventListener("drop", function(e){
+    var files = e.dataTransfer && e.dataTransfer.files;
+    if(!files || !files.length) return;
+    var f = files[0];
+    if(!/\.(xlsx|xls|csv)$/i.test(f.name)){ showNotice("warn", "That is not a spreadsheet — drop an .xlsx, .xls or .csv file."); return; }
+    try {
+      var dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files;
+    } catch(err){ /* older browsers: fall through, the change event may not fire */ }
+    fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  // ---- Keyboard shortcut: Ctrl/Cmd + Enter starts the check ----
+  document.addEventListener("keydown", function(e){
+    if((e.ctrlKey || e.metaKey) && e.key === "Enter" && !running && !startBtn.disabled){
+      e.preventDefault(); startBtn.click();
+    }
+  });
+
+  // ---- Toast whenever a download / copy message appears ----
+  var copyMsgEl = $("copyMsg");
+  if(window.MutationObserver && copyMsgEl){
+    new MutationObserver(function(){
+      var t = copyMsgEl.textContent.trim();
+      if(t) showToast(t);
+    }).observe(copyMsgEl, { childList: true, characterData: true, subtree: true });
+  }
+
+  function setRunning(on){
+    running = on;
+    startBtn.disabled = on;
+    stopBtn.disabled = !on;
+    ta.disabled = on;
+    $("excelFile").disabled = on;
+  }
+
+  startBtn.addEventListener("click", function(){
+    var names = parseUsernames();
+    if(!names.length){ showNotice("warn", "Enter at least one username first — one per line."); ta.focus(); return; }
+    hideNotice();
+    results = []; counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
+    renderStats(); renderList();
+    stopFlag = false; setRunning(true); renderStats();
+    $("progressWrap").classList.add("show");
+    checkStartedAt = Date.now();
+    $("timeMeta").textContent = "";
+
+    var delay = Math.max(0, parseInt(delayInput.value, 10) || 0);
+    var done = 0, backendFailed = 0;
+
+    (function next(i){
+      if(stopFlag || i >= names.length){
+        setRunning(false); renderStats();
+        $("timeMeta").textContent = "Finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " of " + names.length + " checked";
+        $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
+        if(modeSel.value==="backend" && backendFailed === names.length && names.length){
+          setBackendStatus("bad");
+          showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on port 5000 and port 1000 and found nothing answering. Make sure python backend.py is running in Termux on this phone (keep the Termux window open) and that this page is open in the browser on the same phone, then tap Recheck above and press Start Check again.");
+        } else if(!stopFlag && counts.LIVE > 0){
+          showNotice("ok", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
+        } else if(modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
+          showNotice("warn", "Everything came back UNKNOWN — when checking directly from the browser, X usually blocks it (CORS / login wall). Use the Backend API method instead.");
+        }
+        return;
+      }
+      var u = names[i];
+      $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
+      var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
+      fn(u).then(function(status){
+        if(status === "ERROR" && modeSel.value === "backend") backendFailed++;
+        // seq is fixed forever at this moment: it is the number shown on the
+        // page and the position this username keeps through filters, searches,
+        // retries and every download.
+        results.push({ username: u, status: status, seq: i + 1 });
+        counts[status] = (counts[status] || 0) + 1;
+        done++;
+        var pct = Math.round(done / names.length * 100);
+        $("barFill").style.width = pct + "%";
+        $("progressText").textContent = done + " / " + names.length;
+        $("progressPct").textContent = pct + "%";
+        var elapsed = Date.now() - checkStartedAt;
+        var eta = done > 0 ? Math.round(elapsed / done * (names.length - done)) : 0;
+        $("timeMeta").textContent = "Elapsed " + fmtTime(elapsed) + (done < names.length ? " · About " + fmtTime(eta) + " left" : "");
+        renderStats(); renderList();
+        return sleep(delay);
+      }).then(function(){ next(i + 1); });
+    })(0);
+  });
+
+  // ---- Retry UNKNOWN / ERROR, in place ----
+  // The one rule that matters here: a retry NEVER pushes a new result and
+  // NEVER reorders anything. It only replaces results[idx].status at the
+  // exact same index, so the username keeps its original seq number on the
+  // page and its original rowNo in the Excel downloads.
+  function startRetry(idxs){
+    if(running || !idxs.length) return;
+    // Work in original-number order so the retry itself is predictable.
+    idxs = idxs.slice().sort(function(a, b){ return (results[a].seq || a) - (results[b].seq || b); });
+    hideNotice();
+    stopFlag = false; setRunning(true); renderStats(); renderList();
+    $("progressWrap").classList.add("show");
+    checkStartedAt = Date.now();
+    var delay = Math.max(0, parseInt(delayInput.value, 10) || 0);
+    var total = idxs.length, done = 0, changed = 0;
+    $("barFill").style.width = "0%";
+    $("progressText").textContent = "0 / " + total;
+    $("progressPct").textContent = "0%";
+
+    (function next(k){
+      if(stopFlag || k >= total){
+        setRunning(false);
+        recomputeCounts(); renderStats(); renderList();
+        $("timeMeta").textContent = "Retry finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " re-checked";
+        $("nowText").innerHTML = stopFlag
+          ? "Retry stopped — <strong>" + done + " / " + total + "</strong> re-checked. Positions unchanged."
+          : "Retry finished — <strong>" + total + "</strong> re-checked in place.";
+        if(!stopFlag){
+          showNotice("ok", "Retry finished: " + changed + " of " + total + " changed status. Every username kept its original number and its original row — in the Excel downloads each one is still at the same row it had in " + (importedFileName || "your file") + ", only the Status column is new.");
+          showToast("Retry done — all numbers and file rows stayed exactly where they were.");
+        }
+        return;
+      }
+      var idx = idxs[k], u = results[idx].username;
+      var keepNo = results[idx].seq || (idx + 1);
+      var keepRows = rowNosForUser(u);
+      $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
+      var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
+      fn(u).then(function(status){
+        if(results[idx].status !== status) changed++;
+        results[idx].status = status; // in place — same index, same seq, same file row
+        recomputeCounts();
+        done++;
+        var pct = Math.round(done / total * 100);
+        $("barFill").style.width = pct + "%";
+        $("progressText").textContent = done + " / " + total;
+        $("progressPct").textContent = pct + "%";
+        var elapsed = Date.now() - checkStartedAt;
+        var eta = done > 0 ? Math.round(elapsed / done * (total - done)) : 0;
+        $("timeMeta").textContent = "Elapsed " + fmtTime(elapsed) + (done < total ? " · About " + fmtTime(eta) + " left" : "");
+        renderStats(); renderList();
+        return sleep(delay);
+      }).then(function(){ next(k + 1); });
+    })(0);
+  }
+  $("retryBtn").addEventListener("click", function(){
+    var idxs = [];
+    results.forEach(function(r, i){ if(r.status === "UNKNOWN" || r.status === "ERROR") idxs.push(i); });
+    startRetry(idxs);
+  });
+
+  stopBtn.addEventListener("click", function(){ stopFlag = true; stopBtn.disabled = true; });
+
+
+  function buildTxt(){
+    // Numbers in the .txt are the ORIGINAL numbers (seq), not a fresh
+    // 1, 2, 3… inside each category — so a username keeps the same number
+    // everywhere: page, filters, retries and files.
+    var order = ["LIVE","SUSPENDED","NOT_FOUND","UNKNOWN","ERROR"];
+    var sorted = sortedResults();
+    var lines = [];
+    order.forEach(function(cat){
+      var inCat = sorted.filter(function(r){ return r.status===cat; });
+      lines.push("");
+      lines.push("=== " + cat + " (" + inCat.length + ") ===");
+      inCat.forEach(function(r){ lines.push((r.seq || "") + ". " + r.username); });
+    });
+    return lines.join("\n");
+  }
+
+  // ---- Excel export: full original rows + details, plus Status and Profile URL ----
+  function rowsForUser(username){
+    var key = username.toLowerCase(), out = [];
+    importedRowsAll.forEach(function(entry){ if(entry.key === key) out.push(entry.row); });
+    return out;
+  }
+  function buildExportAoa(onlyLive){
+    // ORDER GUARANTEE — the heart of the retry rule:
+    // With an uploaded file, rows are emitted by walking importedRowsAll in
+    // its stored order, which is the file's original order, and looking the
+    // status up by username. The results array's order is never used for
+    // file rows, so no check, re-check or retry can ever move a username
+    // to a different row. Each emitted row also carries its "Original Row"
+    // number (its rowNo from the uploaded file).
+    // Without a file, rows are emitted in seq order and the "No." column
+    // holds the original seq — so even the LIVE-only file keeps the
+    // original numbers (with gaps where non-LIVE usernames were left out),
+    // instead of renumbering 1, 2, 3…
+    var statusByKey = {}, nameByKey = {};
+    sortedResults().forEach(function(r){
+      statusByKey[r.username.toLowerCase()] = r.status;
+      nameByKey[r.username.toLowerCase()] = r.username;
+    });
+    // Excel rule: SUSPENDED usernames are NEVER written to an Excel file.
+    // The LIVE file holds LIVE rows only; the other Excel holds every
+    // checked row except SUSPENDED. SUSPENDED stays visible and counted
+    // on the page, but no downloaded .xlsx/.xls ever contains it.
+    function wanted(status){ return status && status !== "SUSPENDED" && (!onlyLive || status === "LIVE"); }
+    var aoa = [];
+    if(importedRowsAll.length){
+      var width = exportWidth();
+      var header = columnNames();
+      header.push("Original Row"); header.push("Status"); header.push("Profile URL");
+      aoa.push(header);
+      var inFile = {};
+      importedRowsAll.forEach(function(entry){
+        inFile[entry.key] = 1;
+        var status = statusByKey[entry.key];
+        if(!wanted(status)) return; // not checked, or filtered out of this export
+        var row = [];
+        for(var i = 0; i < width; i++) row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
+        row.push(entry.rowNo); row.push(status); row.push("https://x.com/" + (nameByKey[entry.key] || entry.key));
+        aoa.push(row);
+      });
+      // Usernames typed by hand (not in the file) keep their seq order, after the file rows.
+      sortedResults().forEach(function(r){
+        if(inFile[r.username.toLowerCase()] || !wanted(r.status)) return;
+        var row = [];
+        for(var j = 0; j < width; j++) row.push("");
+        row[0] = r.username;
+        row.push(r.seq || ""); row.push(r.status); row.push("https://x.com/" + r.username);
+        aoa.push(row);
+      });
+    } else {
+      aoa.push(["No.", "Username", "Status", "Profile URL"]);
+      sortedResults().forEach(function(r){
+        if(!wanted(r.status)) return;
+        aoa.push([r.seq || "", r.username, r.status, "https://x.com/" + r.username]);
+      });
+    }
+    return aoa;
+  }
+  function csvEscape(v){
+    var s = v === null || v === undefined ? "" : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  // ---- Downloads ----
+  // Every download goes through this one Blob + link path (the same path the
+  // .txt download always used). The SheetJS writeFile() helper was NOT used:
+  // it silently does nothing in some mobile browsers and in-app webviews,
+  // which is why clicking the Excel buttons appeared to do nothing.
+  function triggerDownload(blob, filename){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ a.remove(); URL.revokeObjectURL(url); }, 4000);
+  }
+  function htmlEscape(v){
+    return String(v === null || v === undefined ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function excelHtmlBlob(aoa){
+    // A real Excel file (.xls) built without any library: an HTML table that
+    // Excel and Google Sheets open as a spreadsheet, with every row and
+    // every column (A to Z) from the data.
+    var rowsHtml = aoa.map(function(row){
+      return "<tr>" + row.map(function(cell){ return "<td>" + htmlEscape(cell) + "</td>"; }).join("") + "</tr>";
+    }).join("");
+    var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table>' + rowsHtml + "</table></body></html>";
+    return new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8" });
+  }
+  function downloadAoa(aoa, baseName, sheetName, emptyMsg, savedMsg){
+    if(aoa.length <= 1){ $("copyMsg").textContent = emptyMsg; return; }
+    $("copyMsg").textContent = "Preparing your Excel file — the download should start in a moment…";
+    ensureXLSX().then(function(){
+      if(window.XLSX){
+        try {
+          var ws = XLSX.utils.aoa_to_sheet(aoa);
+          var widths = [];
+          aoa.forEach(function(row){
+            row.forEach(function(cell, i){
+              var len = Math.min(48, Math.max(10, String(cell === null || cell === undefined ? "" : cell).length + 2));
+              if(!widths[i] || len > widths[i]) widths[i] = len;
+            });
+          });
+          ws["!cols"] = widths.map(function(w){ return { wch: w }; });
+          var wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, sheetName);
+          // Build the .xlsx bytes, then download them as a Blob — never writeFile().
+          var out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+          var blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+          triggerDownload(blob, baseName + ".xlsx");
+          $("copyMsg").textContent = savedMsg(baseName + ".xlsx");
+          return;
+        } catch(e){ /* fall through to the library-free Excel file below */ }
+      }
+      // Library unavailable or failed: the same A-to-Z data as an .xls file
+      // that Excel opens — the click still always produces a file.
+      try {
+        triggerDownload(excelHtmlBlob(aoa), baseName + ".xls");
+        $("copyMsg").textContent = savedMsg(baseName + ".xls") + " (Saved as .xls because the Excel library could not be loaded — it opens in Excel with all the same data.)";
+      } catch(e2){
+        var csv = aoa.map(function(row){ return row.map(csvEscape).join(","); }).join("\r\n");
+        triggerDownload(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }), baseName + ".csv");
+        $("copyMsg").textContent = savedMsg(baseName + ".csv") + " (Saved as CSV — it opens in Excel with all the same data.)";
+      }
+    });
+  }
+  $("liveExcelBtn").addEventListener("click", function(){
+    var aoa = buildExportAoa(true);
+    downloadAoa(aoa, "x_live_results", "LIVE",
+      "There are no LIVE usernames to export.",
+      function(name){ return (aoa.length - 1) + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + "." : "."); });
+  });
+  $("fullExcelBtn").addEventListener("click", function(){
+    var aoa = buildExportAoa(false);
+    downloadAoa(aoa, "x_check_results_no_suspended", "All except SUSPENDED",
+      "There is nothing to export yet — either nothing has been checked, or every result so far is SUSPENDED (SUSPENDED usernames are not included in Excel files).",
+      function(name){ return (aoa.length - 1) + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", plus its status." : ", each with its status.") + (counts.SUSPENDED ? " " + counts.SUSPENDED + " SUSPENDED username" + (counts.SUSPENDED === 1 ? " was" : "s were") + " left out, as SUSPENDED is never included in an Excel file." : ""); });
+  });
+
+  $("downloadBtn").addEventListener("click", function(){
+    triggerDownload(new Blob([buildTxt()], { type: "text/plain;charset=utf-8" }), "x_check_results.txt");
+    $("copyMsg").textContent = "Results saved to x_check_results.txt — check your Downloads if it does not open.";
+  });
+
+  $("copyLiveBtn").addEventListener("click", function(){
+    var live = results.filter(function(r){ return r.status==="LIVE"; }).map(function(r){ return r.username; }).join("\n");
+    var msg = $("copyMsg");
+    if(!live){ msg.textContent = "There are no LIVE usernames to copy."; return; }
+    function done(){ msg.textContent = live.split("\n").length + " LIVE usernames copied."; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(live).then(done, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var tmp = document.createElement("textarea");
+      tmp.value = live; document.body.appendChild(tmp); tmp.select();
+      try { document.execCommand("copy"); done(); } catch(e){ msg.textContent = "Copy failed — take the LIVE section from the downloaded file."; }
+      tmp.remove();
+    }
+  });
+
+  $("clearResultsBtn").addEventListener("click", function(){
+    results = []; counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
+    $("progressWrap").classList.remove("show");
+    $("barFill").style.width = "0%";
+    $("timeMeta").textContent = "";
+    var rs = $("resultSearch"); if(rs) rs.value = ""; searchQuery = "";
+    $("copyMsg").textContent = "";
+    hideNotice();
+    renderStats(); renderList();
+  });
+
+  updateCountHint(); renderStats(); renderList();
+  probeBackend();
+})();
 </script>
 </body>
 </html>
