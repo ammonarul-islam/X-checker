@@ -148,8 +148,13 @@
   .mono{font-family:ui-monospace,Menlo,monospace}
 
   /* results */
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
-  .tab{border:1px solid var(--hairline);background:var(--glass-soft);color:var(--muted);padding:8px 14px;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;min-height:38px;border-radius:999px;transition:all .15s ease}
+  .tabs{display:flex;gap:6px;flex-wrap:nowrap;margin:14px 0 10px}
+  .tab{flex:1 1 0;min-width:0;border:1px solid var(--hairline);background:var(--glass-soft);color:var(--muted);padding:8px 4px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;min-height:38px;border-radius:999px;transition:all .15s ease;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
+  .tab .cnt{margin-left:1px}
+  @media (max-width:480px){
+    .tabs{gap:5px}
+    .tab{font-size:11.5px;padding:7px 2px;min-height:36px}
+  }
   .tab.active{color:var(--ink-text);background:var(--ink);border-color:transparent}
   .list{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
   .item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--glass-strong);border:1px solid var(--hairline);box-shadow:0 4px 14px rgba(31,41,55,.05);animation:pop .25s ease both}
@@ -330,7 +335,6 @@
       <button class="tab" data-filter="LIVE" type="button">LIVE <span class="cnt" data-cnt="LIVE"></span></button>
       <button class="tab" data-filter="SUSPENDED" type="button">SUSPENDED <span class="cnt" data-cnt="SUSPENDED"></span></button>
       <button class="tab" data-filter="NOT_FOUND" type="button">NOT FOUND <span class="cnt" data-cnt="NOT_FOUND"></span></button>
-      <button class="tab" data-filter="UNKNOWN" type="button">UNKNOWN <span class="cnt" data-cnt="UNKNOWN"></span></button>
       <button class="tab" data-filter="ERROR" type="button">ERROR <span class="cnt" data-cnt="ERROR"></span></button>
     </div>
 
@@ -380,7 +384,7 @@
     "http://localhost:5000",
     "http://127.0.0.1:1000",
     "http://localhost:1000",
-    "https://replacement-hugh-soup-meetup.trycloudflare.com"
+    "https://vol-hearings-shake-displaying.trycloudflare.com"
   ];
   var backendBase = null; // the base that answered most recently
   var backendState = "checking"; // checking | ok | bad | browser
