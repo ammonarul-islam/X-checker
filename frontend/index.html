@@ -97,13 +97,19 @@
   .row .narrow{flex:0 0 170px;min-width:150px}
 
   /* buttons */
-  .btn{border:1px solid var(--glass-border);border-radius:14px;padding:11px 20px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;background:var(--glass-strong);color:var(--text);box-shadow:var(--shadow-sm);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease}
+  .btn{border:1px solid var(--glass-border);border-radius:14px;padding:11px 20px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;background:var(--glass-strong);color:var(--text);box-shadow:var(--shadow-sm);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .18s cubic-bezier(.34,1.45,.64,1), box-shadow .15s ease, opacity .15s ease}
   .btn:hover:not(:disabled){transform:translateY(-1px)}
-  .btn:active:not(:disabled){transform:translateY(0)}
+  .btn:active:not(:disabled){transform:scale(.95)}
   .btn-primary{background:var(--ink);color:var(--ink-text);border-color:transparent;box-shadow:0 12px 26px rgba(0,0,0,.22)}
   .btn-quiet{background:var(--glass-strong)}
   .btn-stop{border-color:rgba(194,65,12,.4);color:var(--susp)}
   .btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+  /* Press feedback for every button on the page (filter tabs, link buttons,
+     per-row retry buttons and any other button): scale down slightly while
+     pressed, then spring back with a short smooth transition. */
+  button{transition:transform .18s cubic-bezier(.34,1.45,.64,1)}
+  button:active:not(:disabled){transform:scale(.95)}
+  @media (prefers-reduced-motion: reduce){button{transition:none} button:active:not(:disabled){transform:none}}
   .btn-sm{min-height:40px;padding:7px 14px;font-size:14px}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
   .actions .btn{flex:1;min-width:140px}
@@ -149,11 +155,11 @@
 
   /* results */
   .tabs{display:flex;gap:6px;flex-wrap:nowrap;margin:14px 0 10px}
-  .tab{flex:1 1 0;min-width:0;border:1px solid var(--hairline);background:var(--glass-soft);color:var(--muted);padding:8px 4px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;min-height:38px;border-radius:999px;transition:all .15s ease;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
+  .tab{flex:1 1 auto;min-width:0;border:1px solid var(--hairline);background:var(--glass-soft);color:var(--muted);padding:8px 3px;font:inherit;font-weight:700;font-size:12px;letter-spacing:-.01em;cursor:pointer;min-height:38px;border-radius:999px;transition:all .15s ease;white-space:nowrap;text-align:center}
   .tab .cnt{margin-left:1px}
   @media (max-width:480px){
-    .tabs{gap:5px}
-    .tab{font-size:11.5px;padding:7px 2px;min-height:36px}
+    .tabs{gap:4px}
+    .tab{font-size:10.5px;letter-spacing:-.02em;padding:7px 1px;min-height:36px}
   }
   .tab.active{color:var(--ink-text);background:var(--ink);border-color:transparent}
   .list{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
