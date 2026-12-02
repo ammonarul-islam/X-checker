@@ -153,23 +153,59 @@ def _cors_headers(resp):
 
 # ---------------------------------------------------------------- helpers
 def _clean_target(raw):
-    """Normalise one line from the website into a join target.
+    """Normalise one pasted line into a join target, whatever its format.
 
-    Returns ("invite", hash) for invite links, ("username", name) otherwise.
+    Accepts: username, @username, t.me/username, https://t.me/username,
+    https://telegram.me/username, www.t.me/username, t.me/s/username,
+    t.me/joinchat/<hash>, t.me/+<hash> (with or without https://, www.,
+    trailing slash, ?query or #fragment), any letter case.
+
+    Returns ("invite", hash), ("username", name),
+    ("invalid", reason) or None for a blank line.
     """
-    t = (raw or "").strip()
-    t = t.lstrip("@")
-    if not t:
+    original = (raw or "").strip()
+    if not original:
         return None
+    t = original.strip()
+
+    # Invite links first: the hash sits after joinchat/ or /+ .
+    m = re.search(r"joinchat/([^/?#\s]+)", t, re.IGNORECASE)
+    if m:
+        return ("invite", m.group(1))
+    m = re.search(r"/\+([^/?#\s]+)", t)
+    if m:
+        return ("invite", m.group(1))
+    if re.match(r"^\+[A-Za-z0-9_-]{10,}$", t):
+        return ("invite", t[1:])
+
+    # Strip URL scheme, www. and @, then known Telegram domains.
+    t = re.sub(r"^https?://", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"^www\.", "", t, flags=re.IGNORECASE)
+    t = t.lstrip("@").strip()
     low = t.lower()
-    if "joinchat/" in low:
-        return ("invite", t.split("joinchat/")[-1].strip("/"))
-    if "/+" in t:
-        return ("invite", t.split("/+")[-1].strip("/"))
-    if "t.me/" in low:
-        t = t.split("t.me/")[-1].strip("/")
-    t = t.split("?")[0].split("/")[0]
-    return ("username", t)
+    for domain in ("t.me/", "telegram.me/"):
+        if low.startswith(domain):
+            t = t[len(domain):]
+            low = t.lower()
+            break
+
+    # Public preview links look like t.me/s/<username> — drop the "s".
+    if low.startswith("s/"):
+        t = t[2:]
+        low = t.lower()
+
+    # Private channel message links (t.me/c/...) have no username to join.
+    if low.startswith("c/"):
+        return ("invalid",
+                "Private channel link, no username to join: %s" % original)
+
+    # Whatever is left must be one bare username.
+    name = t.split("/")[0].split("?")[0].split("#")[0].strip()
+    if not name:
+        return ("invalid", "Empty username: %s" % original)
+    if not re.match(r"^[A-Za-z][A-Za-z0-9_]{4,31}$", name):
+        return ("invalid", "Not a valid username: %s" % original)
+    return ("username", name)
 
 
 async def _sleep_interruptible(seconds):
@@ -190,6 +226,9 @@ async def _join_one(target):
     FloodWaits are waited out inside here (up to 5 times per target).
     """
     kind, value = target
+    if kind == "invalid":
+        # _clean_target could not read this line as a username or link.
+        return ("failed", value)
     for attempt in range(5):
         try:
             client = _holder["client"]
