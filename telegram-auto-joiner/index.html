@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Telegram Group Auto Joiner</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f6f8;
+        --surface: #ffffff;
+        --surface-2: #eef1f4;
+        --text: #17222b;
+        --muted: #5b6b78;
+        --border: #d5dde3;
+        --accent: #229ed9;
+        --accent-dark: #1b87bd;
+        --accent-text: #ffffff;
+        --ok: #1e9e5a;
+        --ok-bg: #e3f5ea;
+        --bad: #d33a2c;
+        --bad-bg: #fbe9e7;
+        --warn: #b97a0c;
+        --warn-bg: #fdf3e0;
+        --log-bg: #0f1a21;
+        --log-text: #cfe3ee;
+        --radius: 8px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10171c;
+          --surface: #18222a;
+          --surface-2: #1f2c36;
+          --text: #e8f0f5;
+          --muted: #93a5b1;
+          --border: #2c3c47;
+          --accent: #2aabee;
+          --accent-dark: #229ed9;
+          --ok: #3ecf7f;
+          --ok-bg: #14301f;
+          --bad: #ff7a6b;
+          --bad-bg: #3a1d19;
+          --warn: #f0b64a;
+          --warn-bg: #382c12;
+          --log-bg: #0a1116;
+          --log-text: #cfe3ee;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", "Hind Siliguri", sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 16px 14px 40px;
+      }
+      button, [role="button"], select, summary,
+      input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+
+      /* ---------- Header ---------- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-size: 21px;
+        margin: 0;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .status-wrap { display: flex; align-items: center; gap: 8px; }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 12px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        font-size: 13px;
+        font-weight: 600;
+        min-height: 36px;
+      }
+      .pill .dot {
+        width: 9px; height: 9px; border-radius: 50%;
+        background: var(--muted);
+        flex: none;
+      }
+      .pill.connected { border-color: var(--ok); color: var(--ok); }
+      .pill.connected .dot { background: var(--ok); }
+      .pill.offline { border-color: var(--bad); color: var(--bad); }
+      .pill.offline .dot { background: var(--bad); }
+      .btn-small {
+        padding: 6px 12px;
+        font-size: 13px;
+        min-height: 36px;
+      }
+
+      /* ---------- Cards ---------- */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        margin-bottom: 14px;
+      }
+      .card h2 {
+        font-size: 16px;
+        margin: 0 0 4px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .step-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px; height: 24px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--accent-text);
+        font-size: 13px;
+        font-weight: 700;
+        flex: none;
+      }
+      .card .hint {
+        color: var(--muted);
+        font-size: 13.5px;
+        margin: 0 0 12px;
+      }
+      .card .hint a { color: var(--accent-dark); }
+      @media (prefers-color-scheme: dark) {
+        .card .hint a { color: var(--accent); }
+      }
+
+      label.field {
+        display: block;
+        margin-bottom: 12px;
+      }
+      label.field > span {
+        display: block;
+        font-size: 13.5px;
+        font-weight: 600;
+        margin-bottom: 5px;
+      }
+      label.field > small {
+        display: block;
+        color: var(--muted);
+        font-size: 12.5px;
+        margin-top: 4px;
+      }
+      input[type="text"], input[type="tel"], input[type="number"], input[type="password"], textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-size: 15px;
+      }
+      input:focus, textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 0;
+        border-color: var(--accent);
+      }
+      textarea {
+        min-height: 130px;
+        resize: vertical;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+      }
+      @media (max-width: 480px) {
+        .grid-3 { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .grid-3 input { padding: 10px 8px; }
+      }
+
+      button {
+        font: inherit;
+        font-weight: 600;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface-2);
+        color: var(--text);
+        padding: 10px 16px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      button:active { opacity: 0.85; }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-text);
+        width: 100%;
+      }
+      .btn-danger {
+        background: var(--bad);
+        border-color: var(--bad);
+        color: #fff;
+        width: 100%;
+      }
+      .btn-row { display: flex; gap: 10px; }
+      .btn-row > button { flex: 1; }
+
+      .hidden { display: none !important; }
+
+      /* logged-in box */
+      .me-box {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--ok-bg);
+        border: 1px solid var(--ok);
+        border-radius: var(--radius);
+        padding: 12px 14px;
+      }
+      .me-avatar {
+        width: 42px; height: 42px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 18px;
+        flex: none;
+      }
+      .me-box .me-name { font-weight: 700; }
+      .me-box .me-sub { color: var(--muted); font-size: 13px; }
+
+      /* ---------- Progress ---------- */
+      .progress-track {
+        height: 10px;
+        background: var(--surface-2);
+        border-radius: 999px;
+        overflow: hidden;
+        margin: 10px 0 14px;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--accent);
+        transition: width 0.4s ease;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .stat {
+        background: var(--surface-2);
+        border-radius: var(--radius);
+        padding: 10px 6px;
+        text-align: center;
+      }
+      .stat .num { font-size: 20px; font-weight: 700; line-height: 1.2; }
+      .stat .lbl { font-size: 12px; color: var(--muted); }
+      .stat.ok .num { color: var(--ok); }
+      .stat.bad .num { color: var(--bad); }
+      .now-line {
+        font-size: 14.5px;
+        background: var(--warn-bg);
+        border: 1px solid var(--warn);
+        color: var(--text);
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        margin-bottom: 12px;
+      }
+      .now-line:empty { display: none; }
+      .countdown { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+      /* ---------- Log ---------- */
+      .log-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .log-head h2 { margin: 0; }
+      .log-box {
+        background: var(--log-bg);
+        color: var(--log-text);
+        border-radius: var(--radius);
+        padding: 12px;
+        height: 260px;
+        overflow-y: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .log-box .t { color: #7fa6ba; }
+      .log-box .ok { color: #4ade80; }
+      .log-box .err { color: #f87171; }
+      .log-box .wait { color: #fbbf24; }
+      .log-empty { color: #7fa6ba; }
+
+      /* ---------- Toast ---------- */
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(18px + env(safe-area-inset-bottom));
+        transform: translateX(-50%) translateY(20px);
+        background: var(--text);
+        color: var(--bg);
+        padding: 11px 18px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 600;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        max-width: calc(100vw - 32px);
+        text-align: center;
+        z-index: 50;
+      }
+      #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      #toast.err { background: var(--bad); color: #fff; }
+      #toast.ok { background: var(--ok); color: #fff; }
+
+      .count-line { font-size: 13px; color: var(--muted); margin-top: 6px; }
+      .count-line b { color: var(--text); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="topbar">
+        <h1>Telegram Group Auto Joiner</h1>
+        <div class="status-wrap">
+          <span class="pill" id="backendPill"><span class="dot"></span><span id="backendPillText">চেক করা হচ্ছে…</span></span>
+          <button type="button" class="btn-small" id="recheckBtn">আবার চেক</button>
+        </div>
+      </div>
+
+      <!-- Step 1: Login -->
+      <section class="card" id="loginCard">
+        <h2><span class="step-num">১</span> টেলিগ্রাম অ্যাকাউন্টে লগইন</h2>
+        <p class="hint">তোমার নিজের টেলিগ্রাম অ্যাকাউন্ট (userbot) দিয়ে লগইন হবে। API ID আর API Hash পাবে <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org/apps</a> থেকে। এগুলো শুধু তোমার ফোনের ব্যাকএন্ডেই যায়, কোথাও সেভ হয় না।</p>
+
+        <div id="loginForm">
+          <label class="field">
+            <span>API ID</span>
+            <input type="number" id="apiId" inputmode="numeric" placeholder="যেমন: 1234567" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>API Hash</span>
+            <input type="text" id="apiHash" placeholder="যেমন: a1b2c3d4e5f6…" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span>ফোন নম্বর</span>
+            <input type="tel" id="phone" placeholder="+8801XXXXXXXXX" autocomplete="tel" />
+            <small>দেশের কোডসহ দাও, যেমন বাংলাদেশের জন্য +880 দিয়ে শুরু।</small>
+          </label>
+          <button type="button" class="btn-primary" id="sendCodeBtn">লগইন কোড পাঠাও</button>
+
+          <div id="codeSection" class="hidden" style="margin-top:16px;">
+            <label class="field">
+              <span>টেলিগ্রামে আসা কোড</span>
+              <input type="text" id="loginCode" inputmode="numeric" placeholder="যেমন: 12345" autocomplete="one-time-code" />
+              <small>টেলিগ্রাম অ্যাপে আসা কোডটা এখানে বসাও।</small>
+            </label>
+            <label class="field">
+              <span>টু-স্টেপ পাসওয়ার্ড (যদি থাকে)</span>
+              <input type="password" id="loginPassword" placeholder="না থাকলে খালি রাখো" autocomplete="current-password" />
+            </label>
+            <button type="button" class="btn-primary" id="verifyBtn">লগইন করো</button>
+          </div>
+        </div>
+
+        <div id="meBox" class="me-box hidden">
+          <div class="me-avatar" id="meAvatar">?</div>
+          <div>
+            <div class="me-name" id="meName">লগইন হয়েছে</div>
+            <div class="me-sub" id="meSub"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Join -->
+      <section class="card" id="joinCard">
+        <h2><span class="step-num">২</span> গ্রুপ / চ্যানেলে জয়েন</h2>
+        <p class="hint">প্রতি লাইনে একটা করে ইউজারনেম দাও। @ ছাড়াও চলবে, t.me লিংক দিলেও হবে।</p>
+
+        <label class="field">
+          <span>ইউজারনেমের লিস্ট</span>
+          <textarea id="usernames" placeholder="groupname1&#10;@groupname2&#10;https://t.me/groupname3" spellcheck="false"></textarea>
+          <div class="count-line">মোট: <b id="nameCount">০</b>টা ইউজারনেম</div>
+        </label>
+
+        <div class="grid-3">
+          <label class="field">
+            <span>ব্যাচ সাইজ</span>
+            <input type="number" id="batchSize" value="4" min="1" max="50" inputmode="numeric" />
+            <small>একবারে কয়টা জয়েন</small>
+          </label>
+          <label class="field">
+            <span>ডিলে (সেকেন্ড)</span>
+            <input type="number" id="joinDelay" value="5" min="0" max="600" inputmode="numeric" />
+            <small>প্রতি জয়েনের মাঝে</small>
+          </label>
+          <label class="field">
+            <span>ব্যাচ পজ (সেকেন্ড)</span>
+            <input type="number" id="batchPause" value="60" min="0" max="3600" inputmode="numeric" />
+            <small>প্রতি ব্যাচের পর অপেক্ষা</small>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="startBtn">জয়েন শুরু করো</button>
+          <button type="button" class="btn-danger hidden" id="stopBtn">বন্ধ করো</button>
+        </div>
+      </section>
+
+      <!-- Progress -->
+      <section class="card hidden" id="progressCard">
+        <h2>প্রগ্রেস</h2>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="stats">
+          <div class="stat"><div class="num" id="statTotal">০</div><div class="lbl">মোট</div></div>
+          <div class="stat ok"><div class="num" id="statJoined">০</div><div class="lbl">জয়েন হয়েছে</div></div>
+          <div class="stat bad"><div class="num" id="statFailed">০</div><div class="lbl">ফেল</div></div>
+          <div class="stat"><div class="num" id="statLeft">০</div><div class="lbl">বাকি</div></div>
+        </div>
+        <div class="now-line" id="nowLine"></div>
+      </section>
+
+      <!-- Log -->
+      <section class="card">
+        <div class="log-head">
+          <h2 style="font-size:16px;">লাইভ লগ</h2>
+          <button type="button" class="btn-small" id="clearLogBtn">লগ মুছো</button>
+        </div>
+        <div class="log-box" id="logBox"><span class="log-empty">এখনো কিছু হয়নি। লগইন করে জয়েন শুরু করলেই এখানে লাইভ আপডেট আসবে।</span></div>
+      </section>
+    </main>
+
+    <div id="toast" role="status"></div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // Backend candidates — kept in code only, never shown on the page.
+        var BACKENDS = ['http://127.0.0.1:5001', 'http://localhost:5001'];
+        var base = null; // active backend base URL once connected
+
+        var $ = function (id) { return document.getElementById(id); };
+        var pill = $('backendPill'), pillText = $('backendPillText');
+        var logBox = $('logBox');
+        var bnDigits = '০১২৩৪৫৬৭৮৯';
+        function bn(n) { return String(n).replace(/[0-9]/g, function (d) { return bnDigits[+d]; }); }
+
+        var toastTimer = null;
+        function toast(msg, kind) {
+          var t = $('toast');
+          t.textContent = msg;
+          t.className = 'show' + (kind ? ' ' + kind : '');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { t.className = ''; }, 3400);
+        }
+
+        function fetchWithTimeout(url, options, ms) {
+          options = options || {};
+          ms = ms || 8000;
+          if (window.AbortController) {
+            var ctrl = new AbortController();
+            var timer = setTimeout(function () { ctrl.abort(); }, ms);
+            options.signal = ctrl.signal;
+            return fetch(url, options).then(function (r) { clearTimeout(timer); return r; },
+              function (e) { clearTimeout(timer); throw e; });
+          }
+          return fetch(url, options);
+        }
+
+        function api(path, options) {
+          if (!base) return Promise.reject(new Error('no-backend'));
+          options = options || {};
+          if (options.body && typeof options.body !== 'string') {
+            options.body = JSON.stringify(options.body);
+            options.headers = Object.assign({}, options.headers, { 'Content-Type': 'application/json' });
+          }
+          return fetchWithTimeout(base + path, options, 20000).then(function (r) {
+            return r.text().then(function (txt) {
+              var data = null;
+              try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+              if (!r.ok) {
+                var msg = (data && (data.error || data.message)) || ('সার্ভার এরর (' + r.status + ')');
+                throw new Error(msg);
+              }
+              return data;
+            });
+          });
+        }
+
+        /* ---------------- Backend status ---------------- */
+        var probing = false;
+        function probeBackend() {
+          if (probing) return Promise.resolve(!!base);
+          probing = true;
+          pill.className = 'pill';
+          pillText.textContent = 'চেক করা হচ্ছে…';
+          var chain = Promise.resolve(false);
+          BACKENDS.forEach(function (candidate) {
+            chain = chain.then(function (found) {
+              if (found) return true;
+              return fetchWithTimeout(candidate + '/', { method: 'GET' }, 3500)
+                .then(function (r) {
+                  if (r.ok || r.status) { base = candidate; return true; }
+                  return false;
+                })
+                .catch(function () { return false; });
+            });
+          });
+          return chain.then(function (found) {
+            probing = false;
+            if (found) {
+              pill.className = 'pill connected';
+              pillText.textContent = 'Backend Connected';
+              refreshMe();
+              pollStatus();
+            } else {
+              base = null;
+              pill.className = 'pill offline';
+              pillText.textContent = 'Backend Not reachable';
+            }
+            return found;
+          });
+        }
+        $('recheckBtn').addEventListener('click', function () { probeBackend(); });
+
+        function ensureBackend() {
+          if (base) return Promise.resolve(true);
+          return probeBackend().then(function (ok) {
+            if (!ok) toast('ব্যাকএন্ড চলছে না — আগে Termux-এ ব্যাকএন্ড চালু করো', 'err');
+            return ok;
+          });
+        }
+
+        /* ---------------- Log ---------------- */
+        var logSeen = 0; // how many backend log lines already rendered
+        function timeStr(d) {
+          d = d || new Date();
+          var p = function (n) { return (n < 10 ? '0' : '') + n; };
+          return bn(p(d.getHours())) + ':' + bn(p(d.getMinutes())) + ':' + bn(p(d.getSeconds()));
+        }
+        function addLog(text, cls) {
+          var empty = logBox.querySelector('.log-empty');
+          if (empty) empty.remove();
+          var line = document.createElement('div');
+          var t = document.createElement('span');
+          t.className = 't';
+          t.textContent = '[' + timeStr() + '] ';
+          line.appendChild(t);
+          var body = document.createElement('span');
+          if (cls) body.className = cls;
+          body.textContent = text;
+          line.appendChild(body);
+          logBox.appendChild(line);
+          logBox.scrollTop = logBox.scrollHeight;
+        }
+        $('clearLogBtn').addEventListener('click', function () {
+          logBox.innerHTML = '<span class="log-empty">লগ মোছা হয়েছে।</span>';
+        });
+        function logClassFor(text) {
+          var s = String(text).toLowerCase();
+          if (/(fail|error|ফেল|এরর|ব্যর্থ)/.test(s)) return 'err';
+          if (/(join|success|হয়েছে|সফল)/.test(s)) return 'ok';
+          if (/(wait|pause|অপেক্ষা|flood)/.test(s)) return 'wait';
+          return '';
+        }
+        function renderBackendLog(lines) {
+          if (!Array.isArray(lines)) return;
+          if (lines.length < logSeen) logSeen = 0; // backend restarted its log
+          for (var i = logSeen; i < lines.length; i++) {
+            var item = lines[i];
+            var text = (typeof item === 'string') ? item : (item.text || item.message || JSON.stringify(item));
+            addLog(text, logClassFor(text));
+          }
+          logSeen = lines.length;
+        }
+
+        /* ---------------- Login ---------------- */
+        var loggedIn = false;
+        function showMe(me) {
+          loggedIn = true;
+          $('loginForm').classList.add('hidden');
+          $('meBox').classList.remove('hidden');
+          var name = [me.first_name, me.last_name].filter(Boolean).join(' ') || me.name || 'টেলিগ্রাম অ্যাকাউন্ট';
+          $('meName').textContent = name;
+          var sub = [];
+          if (me.username) sub.push('@' + me.username);
+          if (me.phone) sub.push('+' + String(me.phone).replace(/^\+/, ''));
+          $('meSub').textContent = sub.join(' · ') || 'লগইন হয়ে আছে';
+          $('meAvatar').textContent = (name.trim().charAt(0) || 'T').toUpperCase();
+        }
+        function refreshMe() {
+          if (!base) return;
+          api('/api/me').then(function (me) {
+            if (me && (me.id || me.username || me.first_name || me.logged_in)) showMe(me);
+          }).catch(function () { /* not logged in yet — normal */ });
+        }
+
+        $('sendCodeBtn').addEventListener('click', function () {
+          var apiId = $('apiId').value.trim();
+          var apiHash = $('apiHash').value.trim();
+          var phone = $('phone').value.trim();
+          if (!apiId || !apiHash || !phone) { toast('API ID, API Hash আর ফোন নম্বর — তিনটাই দাও', 'err'); return; }
+          ensureBackend().then(function (ok) {
+            if (!ok) return;
+            var btn = $('sendCodeBtn');
+            btn.disabled = true; btn.textContent = 'কোড পাঠানো হচ্ছে…';
+            api('/api/send-code', { method: 'POST', body: { api_id: Number(apiId) || apiId, api_hash: apiHash, phone: phone } })
+              .then(function () {
+                $('codeSection').classList.remove('hidden');
+                toast('কোড পাঠানো হয়েছে — টেলিগ্রাম অ্যাপে দেখো', 'ok');
+                addLog('লগইন কোড পাঠানো হয়েছে: ' + phone, 'wait');
+                $('loginCode').focus();
+              })
+              .catch(function (e) { toast(e.message || 'কোড পাঠানো যায়নি', 'err'); })
+              .then(function () { btn.disabled = false; btn.textContent = 'লগইন কোড পাঠাও'; });
+          });
+        });
+
+        $('verifyBtn').addEventListener('click', function () {
+          var phone = $('phone').value.trim();
+          var code = $('loginCode').value.trim();
+          var password = $('loginPassword').value;
+          if (!code) { toast('টেলিগ্রামে আসা কোডটা দাও', 'err'); return; }
+          ensureBackend().then(function (ok) {
+            if (!ok) return;
+            var btn = $('verifyBtn');
+            btn.disabled = true; btn.textContent = 'লগইন হচ্ছে…';
+            api('/api/verify-code', { method: 'POST', body: { phone: phone, code: code, password: password || undefined } })
+              .then(function (res) {
+                toast('লগইন সফল হয়েছে', 'ok');
+                addLog('টেলিগ্রাম অ্যাকাউন্টে লগইন হয়েছে।', 'ok');
+                if (res && (res.id || res.username || res.first_name)) showMe(res);
+                else refreshMe();
+              })
+              .catch(function (e) { toast(e.message || 'লগইন হয়নি — কোডটা আবার দেখো', 'err'); })
+              .then(function () { btn.disabled = false; btn.textContent = 'লগইন করো'; });
+          });
+        });
+
+        /* ---------------- Usernames ---------------- */
+        function parseUsernames() {
+          var raw = $('usernames').value || '';
+          var parts = raw.split(/[\n,]+/);
+          var seen = {}, out = [];
+          parts.forEach(function (p) {
+            var s = p.trim();
+            if (!s) return;
+            s = s.replace(/^https?:\/\/t\.me\//i, '').replace(/^t\.me\//i, '').replace(/^@+/, '');
+            s = s.split('/')[0].split('?')[0].trim();
+            if (!s) return;
+            var key = s.toLowerCase();
+            if (!seen[key]) { seen[key] = true; out.push(s); }
+          });
+          return out;
+        }
+        $('usernames').addEventListener('input', function () {
+          $('nameCount').textContent = bn(parseUsernames().length);
+        });
+
+        /* ---------------- Join run ---------------- */
+        var running = false;
+        var pollTimer = null;
+        var localWaitLeft = null; // seconds, ticked down locally between polls
+        var waitTick = null;
+
+        function setRunningUI(on) {
+          running = on;
+          $('startBtn').disabled = on;
+          $('startBtn').textContent = on ? 'জয়েন চলছে…' : 'জয়েন শুরু করো';
+          $('stopBtn').classList.toggle('hidden', !on);
+          if (on) $('progressCard').classList.remove('hidden');
+        }
+
+        function fmtWait(sec) {
+          sec = Math.max(0, Math.round(sec));
+          var m = Math.floor(sec / 60), s = sec % 60;
+          if (m > 0) return bn(m) + ' মিনিট ' + bn(s) + ' সেকেন্ড';
+          return bn(s) + ' সেকেন্ড';
+        }
+
+        function startWaitTicker() {
+          if (waitTick) return;
+          waitTick = setInterval(function () {
+            if (localWaitLeft !== null && localWaitLeft > 0) {
+              localWaitLeft -= 1;
+              renderNowLine(lastStatus);
+            }
+          }, 1000);
+        }
+
+        var lastStatus = null;
+        function renderNowLine(st) {
+          var el = $('nowLine');
+          if (!st) { el.textContent = ''; return; }
+          var parts = [];
+          if (st.current) parts.push('এখন জয়েন হচ্ছে: @' + String(st.current).replace(/^@/, ''));
+          var waiting = st.waiting === true || st.state === 'waiting' || st.state === 'paused';
+          var waitSec = (typeof st.wait_remaining === 'number') ? st.wait_remaining
+            : (typeof st.waitSeconds === 'number') ? st.waitSeconds : null;
+          if (waiting) {
+            var left = (localWaitLeft !== null) ? localWaitLeft : waitSec;
+            parts.push('ব্যাচ শেষ — FloodWait পজে অপেক্ষা চলছে' + (left !== null ? ': <span class="countdown">' + fmtWait(left) + '</span>' : ''));
+          }
+          if (st.message && !waiting && !st.current) parts.push(st.message);
+          el.innerHTML = parts.join(' · ');
+          if (!parts.length) el.textContent = running ? 'জয়েন চলছে…' : '';
+        }
+
+        function renderStatus(st) {
+          if (!st || typeof st !== 'object') return;
+          lastStatus = st;
+          var total = (typeof st.total === 'number') ? st.total : parseUsernames().length;
+          var joined = st.joined || 0;
+          var failed = st.failed || 0;
+          var done = joined + failed;
+          var left = (typeof st.remaining === 'number') ? st.remaining : Math.max(0, total - done);
+          $('statTotal').textContent = bn(total);
+          $('statJoined').textContent = bn(joined);
+          $('statFailed').textContent = bn(failed);
+          $('statLeft').textContent = bn(left);
+          $('progressFill').style.width = total > 0 ? Math.min(100, (done / total) * 100) + '%' : '0%';
+
+          if (Array.isArray(st.log)) renderBackendLog(st.log);
+          if (Array.isArray(st.logs)) renderBackendLog(st.logs);
+
+          var waitSec = (typeof st.wait_remaining === 'number') ? st.wait_remaining
+            : (typeof st.waitSeconds === 'number') ? st.waitSeconds : null;
+          if (waitSec !== null) localWaitLeft = waitSec;
+
+          var isRunning = st.running === true || st.state === 'running' || st.state === 'waiting' || st.state === 'paused';
+          var isDone = st.state === 'done' || st.state === 'finished' || st.state === 'completed' || (st.running === false && total > 0 && done >= total);
+          if (isRunning && !running) { setRunningUI(true); startPolling(); startWaitTicker(); }
+          if ((isDone || st.running === false) && running) {
+            setRunningUI(false);
+            stopPolling();
+            localWaitLeft = null;
+            if (isDone) {
+              toast('সব শেষ — জয়েন হয়েছে ' + bn(joined) + 'টা, ফেল ' + bn(failed) + 'টা', failed ? '' : 'ok');
+              addLog('কাজ শেষ। মোট জয়েন: ' + bn(joined) + ', ফেল: ' + bn(failed), failed ? 'err' : 'ok');
+            }
+          }
+          renderNowLine(st);
+        }
+
+        function pollStatus() {
+          if (!base) return;
+          api('/api/status').then(renderStatus).catch(function () { /* transient */ });
+        }
+        function startPolling() {
+          if (pollTimer) return;
+          pollTimer = setInterval(pollStatus, 2000);
+        }
+        function stopPolling() {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        }
+
+        $('startBtn').addEventListener('click', function () {
+          var names = parseUsernames();
+          if (!names.length) { toast('আগে অন্তত একটা ইউজারনেম দাও', 'err'); return; }
+          if (!loggedIn) { toast('আগে টেলিগ্রাম অ্যাকাউন্টে লগইন করো', 'err'); return; }
+          ensureBackend().then(function (ok) {
+            if (!ok) return;
+            var batchSize = Math.max(1, parseInt($('batchSize').value, 10) || 4);
+            var delay = Math.max(0, parseInt($('joinDelay').value, 10) || 0);
+            var batchPause = Math.max(0, parseInt($('batchPause').value, 10) || 0);
+            logSeen = 0;
+            var btn = $('startBtn');
+            btn.disabled = true; btn.textContent = 'শুরু হচ্ছে…';
+            api('/api/start', { method: 'POST', body: { usernames: names, batch_size: batchSize, delay: delay, batch_pause: batchPause } })
+              .then(function () {
+                setRunningUI(true);
+                startPolling();
+                startWaitTicker();
+                pollStatus();
+                addLog('জয়েন শুরু হলো — মোট ' + bn(names.length) + 'টা, ব্যাচ ' + bn(batchSize) + 'টা করে, ব্যাচ পজ ' + bn(batchPause) + ' সেকেন্ড।', 'wait');
+                toast('জয়েন শুরু হয়েছে', 'ok');
+              })
+              .catch(function (e) {
+                toast(e.message || 'শুরু করা যায়নি', 'err');
+                btn.disabled = false; btn.textContent = 'জয়েন শুরু করো';
+              });
+          });
+        });
+
+        $('stopBtn').addEventListener('click', function () {
+          if (!base) return;
+          var btn = $('stopBtn');
+          btn.disabled = true; btn.textContent = 'বন্ধ হচ্ছে…';
+          api('/api/stop', { method: 'POST', body: {} })
+            .then(function () {
+              setRunningUI(false);
+              stopPolling();
+              localWaitLeft = null;
+              renderNowLine(null);
+              addLog('ব্যবহারকারী জয়েন বন্ধ করে দিয়েছে।', 'err');
+              toast('জয়েন বন্ধ করা হয়েছে');
+            })
+            .catch(function (e) { toast(e.message || 'বন্ধ করা যায়নি', 'err'); })
+            .then(function () { btn.disabled = false; btn.textContent = 'বন্ধ করো'; });
+        });
+
+        /* ---------------- Init ---------------- */
+        probeBackend();
+        setInterval(function () { if (!base) probeBackend(); }, 15000);
+      })();
+    </script>
+  </body>
+</html>
