@@ -218,8 +218,8 @@
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100vw - 28px));background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:700;line-height:1.45;padding:12px 18px;border-radius:8px;opacity:0;pointer-events:none;text-align:center}
   .toast.show{opacity:1}
   ::placeholder{color:var(--muted);opacity:1;font-weight:600}
-  /* Hidden controls: kept in the DOM and fully functional (delay value,
-     method, Recheck, backend probing) — just not visible on the page. */
+  /* Hidden controls: kept in the DOM and fully functional (method,
+     Recheck, backend probing) — just not visible on the page. */
   .hidden-ctl{display:none!important}
 </style>
 </head>
@@ -273,7 +273,7 @@
     <div class="row hidden-ctl">
       <div>
         <label for="delay">Delay between checks (milliseconds)</label>
-        <input type="number" id="delay" value="100" min="0" max="10000" step="100">
+        <input type="number" id="delay" value="0" min="0" max="10000" step="100">
       </div>
       <div class="narrow">
         <label for="mode">Method</label>
@@ -653,8 +653,6 @@
     return "UNKNOWN"; // LOGIN_WALL and anything else
   }
 
-  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
-
   function fetchWithTimeout(url, ms){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
@@ -984,7 +982,6 @@
     checkStartedAt = Date.now();
     $("timeMeta").textContent = "";
 
-    var delay = Math.max(0, parseInt(delayInput.value, 10) || 0);
     var done = 0, backendFailed = 0;
     var CONCURRENCY = 5;
     var nextIndex = 0;
@@ -1030,7 +1027,6 @@
         var eta = done > 0 ? Math.round(elapsed / done * (names.length - done)) : 0;
         $("timeMeta").textContent = "Elapsed " + fmtTime(elapsed) + (done < names.length ? " · About " + fmtTime(eta) + " left" : "");
         renderStats(); renderList();
-        return sleep(delay);
       }).then(function(){ return checkWorker(); });
     }
 
@@ -1055,7 +1051,6 @@
     stopFlag = false; setRunning(true); renderStats(); renderList();
     $("progressWrap").classList.add("show");
     checkStartedAt = Date.now();
-    var delay = Math.max(0, parseInt(delayInput.value, 10) || 0);
     var total = idxs.length, done = 0, changed = 0;
     $("barFill").style.width = "0%";
     $("progressText").textContent = "0 / " + total;
@@ -1098,7 +1093,6 @@
         var eta = done > 0 ? Math.round(elapsed / done * (total - done)) : 0;
         $("timeMeta").textContent = "Elapsed " + fmtTime(elapsed) + (done < total ? " · About " + fmtTime(eta) + " left" : "");
         renderStats(); renderList();
-        return sleep(delay);
       }).then(function(){ return retryWorker(); });
     }
     var retryWorkers = [];
