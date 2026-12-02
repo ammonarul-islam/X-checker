@@ -3,21 +3,29 @@
 # No API key or token is required for any platform.
 # Twitter logic is unchanged from the X Checker backend (Syndication first,
 # then x.com HTML fallback).
-# TikTok: profile page (uniqueId marker) with oEmbed fallback.
+# TikTok: profile page's __UNIVERSAL_DATA_FOR_REHYDRATION__ JSON
+# (webapp.user-detail.statusCode — TikTok's own codes: 0 = OK,
+# 10221 = USER_BAN, 10202 = page not found) with oEmbed only as a
+# fallback when the page carries no rehydration JSON (captcha/shell).
+# Facebook UID: strict Graph picture + ?fields gate, plus an
+# m.facebook viewability gate before LIVE (a profile that redirects
+# to login is banned/disabled, not live) and a viewable-profile
+# rescue when Graph cannot decide.
 # Instagram: profile page requested with a mobile (iPhone) User-Agent —
 # the desktop page is an identical generic shell for live and missing
 # accounts, but the mobile page embeds the profile JSON for live accounts
 # and a bare "<title>Instagram</title>" for missing ones.
-# Facebook UID: Graph picture endpoint (no token) first, then the mobile
-# profile page title (a real name = live, bare "Facebook"/"Error Facebook"
-# = missing). All methods were verified 2026-11-30 against known-live and
-# known-nonexistent samples (see check_* docstrings).
+# Facebook UID: strict Graph picture + ?fields gate (LIVE only
+# with a real scontent photo AND a loadable object), plus an
+# m.facebook viewability gate before LIVE and a viewable-profile
+# rescue when Graph cannot decide (see check_facebook).
 # Install: pip install flask requests
 # Run: python backend.py  -> http://localhost:5000
 # CORS: every OPTIONS preflight is answered directly with 204 + full CORS
 # headers, and after_request adds CORS to all responses (same fix as the
 # X Checker backend), so a hosted frontend on another origin can call it.
 import time
+import re
 import json
 import os
 import requests
@@ -167,9 +175,17 @@ def check_twitter(username):
 # ---------------- TikTok (by username) ----------------
 
 def check_tiktok_oembed(username):
-    """Fallback: TikTok's public oEmbed endpoint. Verified 2026-11-30:
+    """oEmbed fallback, used ONLY when the profile page carries no
+    rehydration JSON (captcha/shell page). Verified 2026-11-30:
     live accounts (khaby.lame, tiktok) return 200 with author_name;
-    nonexistent ones return 400 with {"message":"Something went wrong"}."""
+    nonexistent ones return 400 with {"message":"Something went wrong"}.
+    NOTE: oEmbed cannot tell a banned account from a nonexistent one
+    (both return 400 — verified 2026-12-02 on ophenya, rendy_vlad,
+    jiezou16, kreekcraft), so a 400 here is NOT a NOT_FOUND verdict:
+    when the profile page itself was unreadable, the request may have
+    been blocked, and a live account behind a block would wrongly
+    read as missing. Only a 200 with an author is a verdict (LIVE);
+    anything else is UNKNOWN."""
     try:
         url = f"https://www.tiktok.com/oembed?url=https://www.tiktok.com/@{username}"
         r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
@@ -181,48 +197,73 @@ def check_tiktok_oembed(username):
             if data.get("author_name") or data.get("author_url"):
                 return "LIVE", "oEmbed profile"
             return "UNKNOWN", "oEmbed no author"
-        if r.status_code == 400 and "Something went wrong" in (r.text or ""):
-            return "NOT_FOUND", "oEmbed not found"
         return "UNKNOWN", "oEmbed HTTP %s" % r.status_code
     except Exception as e:
         return "UNKNOWN", "oEmbed error: %s" % e
 
 
+def _tiktok_rehydration(page):
+    """Parse the profile page's __UNIVERSAL_DATA_FOR_REHYDRATION__
+    JSON and return (statusCode, userInfo-or-None). Returns
+    (None, None) when the page carries no rehydration JSON — i.e. it
+    is a captcha/shell page, not a real profile response.
+    TikTok's own status codes (from its web JS): 0 = OK,
+    10202 = page not found, 10221 = USER_BAN, 10222 = USER_PRIVATE.
+    Verified 2026-12-02: live khaby.lame -> 0 with userInfo;
+    nonexistent zzqxjkwnonexist12345 -> 10221, no userInfo;
+    permanently banned ophenya / rendy_vlad / jiezou16 /
+    kreekcraft -> 10221, no userInfo. So 10221 means the account is
+    GONE (banned or never existed) and TikTok does not distinguish
+    the two on the public page — it is reported as SUSPENDED,
+    TikTok's own USER_BAN, because the user's lists are accounts
+    that existed and were banned; a never-existed handle reads the
+    same way and that is a known limitation of TikTok's public page."""
+    m = re.search(
+        r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">(.*?)</script>',
+        page, re.S)
+    if not m:
+        return None, None
+    try:
+        data = json.loads(m.group(1))
+    except Exception:
+        return None, None
+    detail = (data.get("__DEFAULT_SCOPE__") or {}).get("webapp.user-detail") or {}
+    return detail.get("statusCode"), detail.get("userInfo")
+
+
 def check_tiktok(username):
+    uname = username.lower()
     try:
         url = f"https://www.tiktok.com/@{username}"
         r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
         page = r.text or ""
-        low = page.lower()
         if r.status_code == 404:
             return "NOT_FOUND", "HTTP 404"
-        # Live profile FIRST: TikTok's page always contains the
-        # "couldn't find this account" string somewhere in its JS bundle,
-        # even for live accounts, so the not-found text must NOT be
-        # checked before the profile markers. A live account embeds its
-        # exact uniqueId in the page; a nonexistent one does not.
-        # Verified 2026-11-30: khaby.lame and tiktok -> uniqueId marker
-        # present; zzqxjkwnonexist12345 -> absent.
-        if f'"uniqueid":"{username.lower()}"' in low or f'"unique_id":"{username.lower()}"' in low:
-            return "LIVE", "profile data"
-        if f"tiktok.com/@{username.lower()}" in low and ('"nickname"' in low or '"signature"' in low or "og:title" in low):
-            return "LIVE", "profile page"
-        # NOTE: no SUSPENDED detection here — the "account has been banned"
-        # string also ships inside TikTok's JS bundle on every profile page,
-        # including nonexistent accounts, so it cannot tell a banned account
-        # from a missing one. A banned account therefore comes back as
-        # NOT_FOUND/UNKNOWN rather than a false SUSPENDED.
-        #
-        # No LIVE marker on the profile page. The page's own "couldn't
-        # find this account" text is NOT trusted as the verdict: that
-        # string also ships inside TikTok's JS bundle, so a captcha /
-        # login-wall / blocked page carries it even for a live account
-        # and would give a false NOT_FOUND (this is what happens on
-        # some phone/mobile IPs). Ask the oEmbed endpoint instead —
-        # 200 with author_name means live, 400 "Something went wrong"
-        # means missing. If oEmbed cannot decide either, the honest
-        # answer is UNKNOWN (the account may be missing or this IP may
-        # be blocked); a retry can settle it.
+        code, user_info = _tiktok_rehydration(page)
+        if code is not None:
+            # A real profile response: TikTok's own statusCode decides.
+            # The old substring checks are gone on purpose — the
+            # "couldn't find this account" / ban strings ship inside
+            # TikTok's JS bundle on EVERY profile page (live ones
+            # included), and the loose "tiktok.com/@u + nickname"
+            # check could fire LIVE on a blocked/banned page. The
+            # rehydration JSON is the only authoritative signal.
+            if code == 0:
+                if isinstance(user_info, dict):
+                    uid = (user_info.get("user") or {}).get("uniqueId", "")
+                    if str(uid).lower() == uname:
+                        return "LIVE", "profile data (statusCode 0)"
+                    if uid:
+                        return "NOT_FOUND", "statusCode 0 but different handle (renamed)"
+                return "UNKNOWN", "statusCode 0 but no matching userInfo"
+            if code == 10221:
+                return "SUSPENDED", "TikTok USER_BAN (banned or never existed)"
+            if code == 10202:
+                return "NOT_FOUND", "TikTok statusCode 10202 (page not found)"
+            return "UNKNOWN", "TikTok statusCode %s" % code
+        # No rehydration JSON: captcha/shell page, not a profile
+        # response. Only oEmbed can still speak, and only a positive
+        # answer counts — a negative one may just be the block.
         return check_tiktok_oembed(username)
     except Exception:
         return check_tiktok_oembed(username)
@@ -289,28 +330,72 @@ def _graph_json(url):
     return r.status_code, data, (r.text or "")
 
 
-def _facebook_mobile_not_found(uid):
-    """Narrow fallback used ONLY when the Graph check cannot decide
-    (UNKNOWN). Returns True only when m.facebook.com answers HTTP 500
-    with an "Error Facebook" title for this UID — the signal a
-    nonexistent UID gives there (verified 2026-12-02: UID
-    999999999999999999 -> 500 + "Error Facebook"; live UID 4 -> 200
-    "Mark Zuckerberg"; live UID 5 -> 200 "Facebook"). Anything else
-    (200, 302, other titles, network error) returns False, so this
-    fallback can only turn an UNKNOWN into a NOT_FOUND, never into a
-    LIVE and never into a SUSPENDED."""
+def _facebook_mobile_profile_state(uid):
+    """Fetch m.facebook.com/profile.php?id=<uid> and classify what it
+    actually serves. Returns one of:
+      "viewable" — the object is served as a real profile:
+        * the request ends on a vanity page /p/<Name>-<uid>/ (the
+          live user accounts redirect here, e.g. /p/Olivia-Ava-.../),
+        * or it stays on profile.php and the page is a real profile:
+          a title with a real name (UID 4 -> "Mark Zuckerberg"), a
+          JS redirect stub to profile.php?id=<uid>&hpir=1 (live
+          users 5/6), or Follow buttons in the body (live page
+          20531316728).
+      "login" — the request ends on a login page (final URL contains
+        /login/). The banned InfoWars page (80256732576) does this
+        most of the time; a live object never does.
+      "shell" — HTTP 200 on profile.php with a bare "Facebook"
+        title and no profile signals at all (no name, no hpir
+        redirect, no Follow buttons): the empty 43 KB JS shell
+        Facebook serves for removed objects. Seen for the banned
+        InfoWars page and for removed/ambiguous UIDs; never for a
+        live object. This is NOT viewable.
+      "error" — HTTP 500 with an "Error Facebook" title (the signal
+        a nonexistent UID gives: 999999999999999999).
+      "unknown" — anything else (other status, network error,
+        unexpected page): no verdict may be drawn from it.
+    Measured 2026-12-02: the state is stable for clear cases
+    (live objects always viewable, banned page mostly login and
+    sometimes shell, nonexistent always 500), but ambiguous
+    objects flip between login and shell — so check_facebook
+    confirms any state it acts on with a second fetch. The
+    "viewable" signals above were verified against the user's own
+    samples: their 27 live UIDs all redirect to /p/<Name>-<uid>/
+    vanity pages, while the 2 no-photo UIDs only ever serve login
+    or the empty shell, never a name."""
     try:
         r = requests.get(
             "https://m.facebook.com/profile.php?id=%s" % uid,
-            headers=MOB_HEADERS, timeout=15, allow_redirects=False)
-        if r.status_code != 500:
-            return False
-        page = (r.text or "").lower()
-        if "<title>error facebook</title>" in page:
-            return True
-        return False
+            headers=MOB_HEADERS, timeout=15, allow_redirects=True)
+        final = (r.url or "").lower()
+        page = r.text or ""
+        low = page.lower()
+        if "/login/" in final or "/login?" in final:
+            return "login"
+        if r.status_code == 500:
+            if "<title>error facebook</title>" in low:
+                return "error"
+            return "unknown"
+        if r.status_code != 200:
+            return "unknown"
+        # Vanity profile page /p/<Name>-<uid>/ — a live profile.
+        if re.search(r"/p/[^/]+-%s/?" % re.escape(uid), final):
+            return "viewable"
+        if "profile.php" in final:
+            title = ""
+            m = re.search(r"<title>(.*?)</title>", page, re.S | re.I)
+            if m:
+                title = m.group(1).strip().lower()
+            if title and title != "facebook":
+                return "viewable"
+            if "hpir=" in low:
+                return "viewable"
+            if "follow" in low:
+                return "viewable"
+            return "shell"
+        return "unknown"
     except Exception:
-        return False
+        return "unknown"
 
 
 def _check_facebook_graph(uid):
@@ -410,19 +495,66 @@ def _check_facebook_graph(uid):
 
 
 def check_facebook(uid):
-    """Wrapper around the strict Graph check. The Graph rules are
-    unchanged (LIVE only with a real scontent photo AND a loadable
-    object; anything else is SUSPENDED / NOT_FOUND / UNKNOWN, never
-    LIVE on weak evidence). The only addition: when Graph cannot
-    decide (UNKNOWN — e.g. Graph unreachable or rate-limited from
-    this IP), the m.facebook error page is consulted, and ONLY a
-    clear "Error Facebook" (HTTP 500) turns that UNKNOWN into a
-    NOT_FOUND. A live-but-unverifiable UID stays UNKNOWN, never LIVE."""
-    status, detail = _check_facebook_graph(uid)
-    if status == "UNKNOWN" and _facebook_mobile_not_found(uid):
-        return "NOT_FOUND", "m.facebook: Error Facebook (Graph undecided)"
-    return status, detail
+    """Wrapper around the strict Graph check, with an m.facebook
+    viewability gate. Graph rules are unchanged (LIVE only with a
+    real scontent photo AND a loadable object; anything else is
+    SUSPENDED / NOT_FOUND / UNKNOWN, never LIVE on weak evidence).
 
+    The m.facebook profile state gates or rescues a Graph verdict:
+    1) GATE before LIVE: a Graph LIVE candidate must also be
+       viewable on m.facebook. The known gap was a banned USER
+       whose photo was not stripped and whose Graph ?fields still
+       returns code 104/200 — it fell through to LIVE. A banned /
+       disabled object is not viewable: its m.facebook profile
+       redirects to the login page or serves the empty shell
+       (proven on the banned InfoWars page 80256732576; live UIDs
+       4/5/6, live page 20531316728 and the user's 27 live UIDs
+       all serve real profiles). So a CONFIRMED not-viewable state
+       (two separate fetches both login or shell) turns the LIVE
+       candidate into SUSPENDED. If the mobile fetch itself fails,
+       the Graph LIVE stands — a flaky fetch must not punish a
+       live account. NOTE: this gate is proven for a banned PAGE;
+       it is NOT directly proven on a banned USER uid, because no
+       banned user's UID could be obtained to test with. If a live
+       UID ever flips to SUSPENDED after this change, that UID is
+       the counter-example and the gate must be revisited.
+    2) RESCUE for UNKNOWN: when Graph cannot decide (e.g. it is
+       rate-limited from this IP — the usual reason live accounts
+       show UNKNOWN), a CONFIRMED viewable m.facebook profile
+       (two separate fetches both viewable) means the object
+       exists and is served, so UNKNOWN becomes LIVE; an "Error
+       Facebook" (HTTP 500) still means NOT_FOUND.
+    3) NO-PHOTO + NOT-VIEWABLE = REMOVED: when Graph says the
+       object exists but has no profile photo (static silhouette)
+       and m.facebook confirms it is not viewable (login/shell
+       twice), the account is gone — a live account that never
+       set a photo is still viewable (vanity page / name / Follow
+       buttons). That combination returns SUSPENDED instead of
+       UNKNOWN. Verified on the user's own samples: their 2
+       no-photo UIDs (61596999217014, 61596865932884) never serve
+       a name or a vanity page, only login/shell, while their 27
+       live UIDs all serve vanity pages with real names."""
+    status, detail = _check_facebook_graph(uid)
+    if status == "LIVE":
+        state = _facebook_mobile_profile_state(uid)
+        if state in {"login", "shell"} and _facebook_mobile_profile_state(uid) in {"login", "shell"}:
+            return "SUSPENDED", "m.facebook: profile not viewable (banned/disabled, confirmed)"
+        return status, detail
+    if status == "UNKNOWN":
+        state = _facebook_mobile_profile_state(uid)
+        if state == "error":
+            return "NOT_FOUND", "m.facebook: Error Facebook (Graph undecided)"
+        if state in {"login", "shell"}:
+            if _facebook_mobile_profile_state(uid) in {"login", "shell"}:
+                if detail.startswith("Graph: exists but no profile photo"):
+                    return "SUSPENDED", "m.facebook: no photo and profile not viewable (removed)"
+            return status, detail
+        if state == "viewable":
+            if _facebook_mobile_profile_state(uid) == "viewable":
+                return "LIVE", "m.facebook: profile viewable (Graph undecided, confirmed)"
+            return status, detail
+        return status, detail
+    return status, detail
 
 
 PLATFORMS = {
