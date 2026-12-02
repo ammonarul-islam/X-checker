@@ -399,12 +399,12 @@
       <!-- Step 2: Join -->
       <section class="card" id="joinCard">
         <h2><span class="step-num">২</span> গ্রুপ / চ্যানেলে জয়েন</h2>
-        <p class="hint">প্রতি লাইনে একটা করে ইউজারনেম দাও। @ ছাড়াও চলবে, t.me লিংক দিলেও হবে।</p>
+        <p class="hint">প্রতি লাইনে একটা করে দাও — @সহ বা ছাড়া, t.me / telegram.me লিংক, t.me/s/ লিংক, কিংবা ইনভাইট লিংক (t.me/+… বা t.me/joinchat/…) — যেভাবেই দাও, সাইট নিজে ঠিকমতো বুঝে নেবে। ভুল লাইন (যেমন প্রাইভেট t.me/c/… লিংক) কাউন্টে আসবে না, ব্যাকএন্ডে failed হিসেবে দেখাবে।</p>
 
         <label class="field">
           <span>ইউজারনেমের লিস্ট</span>
-          <textarea id="usernames" placeholder="groupname1&#10;@groupname2&#10;https://t.me/groupname3" spellcheck="false"></textarea>
-          <div class="count-line">মোট: <b id="nameCount">০</b>টা ইউজারনেম</div>
+          <textarea id="usernames" placeholder="groupname1&#10;@groupname2&#10;https://t.me/groupname3&#10;https://t.me/+InviteHash" spellcheck="false"></textarea>
+          <div class="count-line">মোট: <b id="nameCount">০</b>টা ইউজারনেম<span id="invalidNote"></span></div>
         </label>
 
         <div class="grid-3">
@@ -663,24 +663,83 @@
         });
 
         /* ---------------- Usernames ---------------- */
-        function parseUsernames() {
+        // Whatever format a line is pasted in, turn it into a clean
+        // join target. Accepted, in any letter case: name, @name,
+        // t.me/name, https://t.me/name, www.t.me/name,
+        // telegram.me/name, t.me/s/name (preview / post links) and
+        // invite links. Invites are kept whole — "t.me/joinchat/<hash>"
+        // or "t.me/+<hash>" — so the backend recognises them as
+        // invites instead of usernames. Lines that cannot be a valid
+        // username or invite (private t.me/c/... links, malformed
+        // names) are NOT counted, but are still sent so the backend
+        // logs them as failed.
+        var USERNAME_RE = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
+        var INVITE_HASH_RE = /^[A-Za-z0-9_-]+$/;
+
+        function classifyLine(raw) {
+          var s = String(raw || '').trim()
+            .replace(/^[\s"'<(\[]+/, '')
+            .replace(/[\s"'>)\].]+$/, '');
+          if (!s) return null;
+          var invalid = { kind: 'invalid', value: s };
+
+          function username(name) {
+            return USERNAME_RE.test(name) ? { kind: 'username', value: name } : invalid;
+          }
+          function invite(prefix, hash) {
+            return INVITE_HASH_RE.test(hash) ? { kind: 'invite', value: prefix + hash } : invalid;
+          }
+
+          var m = s.match(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/(.+)$/i);
+          if (m) {
+            var segs = m[1].split(/[?#]/)[0].split('/').filter(function (x) { return x !== ''; });
+            if (!segs.length) return invalid;
+            var firstLow = segs[0].toLowerCase();
+            if (firstLow === 'joinchat') return invite('t.me/joinchat/', segs.length > 1 ? segs[1] : '');
+            if (segs[0].charAt(0) === '+') return invite('t.me/+', segs[0].slice(1));
+            if (firstLow === 's') return segs.length > 1 ? username(segs[1]) : invalid; // t.me/s/<name> preview link
+            if (firstLow === 'c') return invalid; // t.me/c/... private channel link
+            return username(segs[0]); // also covers t.me/<name>/<post id>
+          }
+
+          var jm = s.match(/^joinchat\/(.+)$/i);
+          if (jm) return invite('t.me/joinchat/', jm[1].split(/[?#\/]/)[0]);
+
+          var bare = s.replace(/^@+/, '');
+          if (bare.charAt(0) === '+' && /[A-Za-z]/.test(bare)) return invite('t.me/+', bare.slice(1));
+          return username(bare);
+        }
+
+        function parseInput() {
           var raw = $('usernames').value || '';
           var parts = raw.split(/[\n,]+/);
-          var seen = {}, out = [];
+          var valid = [], invalid = [];
+          var seenValid = {}, seenInvalid = {};
           parts.forEach(function (p) {
-            var s = p.trim();
-            if (!s) return;
-            s = s.replace(/^https?:\/\/t\.me\//i, '').replace(/^t\.me\//i, '').replace(/^@+/, '');
-            s = s.split('/')[0].split('?')[0].trim();
-            if (!s) return;
-            var key = s.toLowerCase();
-            if (!seen[key]) { seen[key] = true; out.push(s); }
+            var c = classifyLine(p);
+            if (!c) return;
+            if (c.kind === 'invalid') {
+              if (!seenInvalid[c.value]) { seenInvalid[c.value] = true; invalid.push(c.value); }
+              return;
+            }
+            // Usernames dedupe case-insensitively; invite hashes are
+            // case-sensitive, so dedupe invites by their exact hash.
+            var key = c.kind === 'invite'
+              ? 'invite:' + c.value.replace(/^t\.me\/(joinchat\/)?\+?/, '')
+              : 'user:' + c.value.toLowerCase();
+            if (!seenValid[key]) { seenValid[key] = true; valid.push(c.value); }
           });
-          return out;
+          return { valid: valid, invalid: invalid };
         }
-        $('usernames').addEventListener('input', function () {
-          $('nameCount').textContent = bn(parseUsernames().length);
-        });
+
+        function refreshCount() {
+          var parsed = parseInput();
+          $('nameCount').textContent = bn(parsed.valid.length);
+          $('invalidNote').textContent = parsed.invalid.length
+            ? ' · ভুল লাইন ' + bn(parsed.invalid.length) + 'টা (কাউন্টে নেই, failed হিসেবে যাবে)'
+            : '';
+        }
+        $('usernames').addEventListener('input', refreshCount);
 
         /* ---------------- Join run ---------------- */
         var running = false;
@@ -734,7 +793,8 @@
         function renderStatus(st) {
           if (!st || typeof st !== 'object') return;
           lastStatus = st;
-          var total = (typeof st.total === 'number') ? st.total : parseUsernames().length;
+          var parsedNow = parseInput();
+          var total = (typeof st.total === 'number') ? st.total : parsedNow.valid.length + parsedNow.invalid.length;
           var joined = st.joined || 0;
           var failed = st.failed || 0;
           var done = joined + failed;
@@ -780,7 +840,9 @@
         }
 
         $('startBtn').addEventListener('click', function () {
-          var names = parseUsernames();
+          var parsed = parseInput();
+          // Invalid lines go along too — the backend logs them as failed.
+          var names = parsed.valid.concat(parsed.invalid);
           if (!names.length) { toast('আগে অন্তত একটা ইউজারনেম দাও', 'err'); return; }
           if (!loggedIn) { toast('আগে টেলিগ্রাম অ্যাকাউন্টে লগইন করো', 'err'); return; }
           ensureBackend().then(function (ok) {
@@ -797,7 +859,10 @@
                 startPolling();
                 startWaitTicker();
                 pollStatus();
-                addLog('জয়েন শুরু হলো — মোট ' + bn(names.length) + 'টা, ব্যাচ ' + bn(batchSize) + 'টা করে, ব্যাচ পজ ' + bn(batchPause) + ' সেকেন্ড।', 'wait');
+                var startMsg = 'জয়েন শুরু হলো — ঠিক লাইন ' + bn(parsed.valid.length) + 'টা';
+                if (parsed.invalid.length) startMsg += ', ভুল লাইন ' + bn(parsed.invalid.length) + 'টা (failed হবে)';
+                startMsg += ' · ব্যাচ ' + bn(batchSize) + 'টা করে, ব্যাচ পজ ' + bn(batchPause) + ' সেকেন্ড।';
+                addLog(startMsg, 'wait');
                 toast('জয়েন শুরু হয়েছে', 'ok');
               })
               .catch(function (e) {
