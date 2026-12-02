@@ -4,217 +4,249 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
+<script>(function(){try{var t=localStorage.getItem("social-checker-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;}catch(e){try{var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(_){}}})();</script>
 <link rel="icon" href="data:," />
 <title>Social Checker</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     color-scheme: light dark;
-    --text:#171a21; --muted:#5b6472; --faint:#8a93a3;
-    --accent:#0f4c81; --accent-2:#0ea5a4;
-    --live:#15803d; --susp:#c2410c; --nf:#a16207; --unk:#6d28d9; --err:#64748b;
-    --live-bg:rgba(34,197,94,.14); --susp-bg:rgba(249,115,22,.13); --nf-bg:rgba(234,179,8,.16); --unk-bg:rgba(139,92,246,.13); --err-bg:rgba(100,116,139,.13);
-    --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.78); --glass-soft:rgba(255,255,255,.42);
-    --glass-border:rgba(255,255,255,.75); --hairline:rgba(23,26,33,.09);
-    --field:rgba(255,255,255,.72); --field-border:rgba(23,26,33,.14);
-    --ink:#111318; --ink-text:#ffffff;
-    --shadow:0 18px 50px rgba(31,41,55,.13), 0 2px 10px rgba(31,41,55,.06);
-    --shadow-sm:0 8px 24px rgba(31,41,55,.09);
-    --bg-a:#dbeafe; --bg-b:#fef3c7; --bg-c:#ccfbf1; --bg-base:#eef1f6;
-    --p-twitter:#1d9bf0; --p-tiktok:#111318; --p-instagram:#c13584; --p-facebook:#1877f2;
+    --bg:#f4f5f7; --surface:#ffffff; --surface-2:#eceef1;
+    --text:#14181f; --muted:#454f5e; --faint:#66707f;
+    --border:#d4d8de; --field:#ffffff; --field-border:#c3c9d2;
+    --accent:#0b5cad; --accent-2:#0e7c7b;
+    --live:#166534; --susp:#9a3412; --nf:#854d0e; --unk:#5b21b6; --err:#475569;
+    --live-bg:#dcfce7; --susp-bg:#ffedd5; --nf-bg:#fef9c3; --unk-bg:#ede9fe; --err-bg:#e2e8f0;
+    --ink:#14181f; --ink-text:#ffffff;
+    --p-twitter:#1d9bf0; --p-tiktok:#14181f; --p-instagram:#c13584; --p-facebook:#1877f2;
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --text:#f1f3f7; --muted:#a7b0bf; --faint:#7d8798;
+      --bg:#131519; --surface:#1e2126; --surface-2:#2a2e36;
+      --text:#f2f4f7; --muted:#c3cad4; --faint:#9aa3b2;
+      --border:#3d434e; --field:#17191d; --field-border:#4a515d;
       --accent:#7cc4ff; --accent-2:#2dd4bf;
       --live:#4ade80; --susp:#fb923c; --nf:#facc15; --unk:#c4b5fd; --err:#94a3b8;
-      --live-bg:rgba(74,222,128,.13); --susp-bg:rgba(251,146,60,.13); --nf-bg:rgba(250,204,21,.12); --unk-bg:rgba(196,181,253,.13); --err-bg:rgba(148,163,184,.13);
-      --glass:rgba(22,25,34,.58); --glass-strong:rgba(28,32,44,.78); --glass-soft:rgba(255,255,255,.06);
-      --glass-border:rgba(255,255,255,.13); --hairline:rgba(255,255,255,.09);
-      --field:rgba(255,255,255,.06); --field-border:rgba(255,255,255,.16);
-      --ink:#f1f3f7; --ink-text:#111318;
-      --shadow:0 18px 50px rgba(0,0,0,.42), 0 2px 10px rgba(0,0,0,.3);
-      --shadow-sm:0 8px 24px rgba(0,0,0,.32);
-      --bg-a:#1e3a5f; --bg-b:#3b2f16; --bg-c:#0f3532; --bg-base:#0c0e13;
-      --p-tiktok:#f1f3f7;
+      --live-bg:#14532d; --susp-bg:#7c2d12; --nf-bg:#713f12; --unk-bg:#4c1d95; --err-bg:#334155;
+      --ink:#f2f4f7; --ink-text:#131519;
+      --p-tiktok:#f2f4f7;
     }
   }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;color:var(--text);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;background:var(--bg-base);position:relative;overflow-x:hidden}
-  body::before{content:"";position:fixed;inset:0;z-index:-2;background:
-    radial-gradient(720px 480px at 12% -6%, var(--bg-a) 0%, transparent 62%),
-    radial-gradient(680px 520px at 96% 8%, var(--bg-c) 0%, transparent 60%),
-    radial-gradient(760px 560px at 55% 108%, var(--bg-b) 0%, transparent 62%),
-    var(--bg-base)}
-  .bg-orbs{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-  .bg-orbs i{position:absolute;border-radius:50%;filter:blur(2px);opacity:.5}
-  .bg-orbs i:nth-child(1){width:340px;height:340px;left:-90px;top:16%;background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.85), rgba(125,211,252,.28) 68%);animation:drift 22s ease-in-out infinite alternate}
-  .bg-orbs i:nth-child(2){width:260px;height:260px;right:-70px;top:44%;background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.8), rgba(45,212,191,.26) 68%);animation:drift 26s ease-in-out infinite alternate-reverse}
-  .bg-orbs i:nth-child(3){width:180px;height:180px;left:56%;bottom:-70px;background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.75), rgba(251,191,36,.24) 68%);animation:drift 19s ease-in-out infinite alternate}
-  @keyframes drift{from{transform:translateY(0)}to{transform:translateY(-26px)}}
-  @media (prefers-reduced-motion: reduce){.bg-orbs i{animation:none} html{scroll-behavior:auto} .bar i{transition:none} .item{animation:none}}
+  :root[data-theme="light"]{
+    color-scheme:light;
+    --bg:#f4f5f7; --surface:#ffffff; --surface-2:#eceef1;
+    --text:#14181f; --muted:#454f5e; --faint:#66707f;
+    --border:#d4d8de; --field:#ffffff; --field-border:#c3c9d2;
+    --accent:#0b5cad; --accent-2:#0e7c7b;
+    --live:#166534; --susp:#9a3412; --nf:#854d0e; --unk:#5b21b6; --err:#475569;
+    --live-bg:#dcfce7; --susp-bg:#ffedd5; --nf-bg:#fef9c3; --unk-bg:#ede9fe; --err-bg:#e2e8f0;
+    --ink:#14181f; --ink-text:#ffffff;
+    --p-twitter:#1d9bf0; --p-tiktok:#14181f; --p-instagram:#c13584; --p-facebook:#1877f2;
+  }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#131519; --surface:#1e2126; --surface-2:#2a2e36;
+    --text:#f2f4f7; --muted:#c3cad4; --faint:#9aa3b2;
+    --border:#3d434e; --field:#17191d; --field-border:#4a515d;
+    --accent:#7cc4ff; --accent-2:#2dd4bf;
+    --live:#4ade80; --susp:#fb923c; --nf:#facc15; --unk:#c4b5fd; --err:#94a3b8;
+    --live-bg:#14532d; --susp-bg:#7c2d12; --nf-bg:#713f12; --unk-bg:#4c1d95; --err-bg:#334155;
+    --ink:#f2f4f7; --ink-text:#131519;
+    --p-twitter:#1d9bf0; --p-tiktok:#f2f4f7; --p-instagram:#c13584; --p-facebook:#1877f2;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;color:var(--text);background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.6;min-height:100vh}
   button,select,input:not([type="checkbox"]){min-height:44px}
   a{color:var(--accent)}
   .wrap{max-width:800px;margin:0 auto;padding:30px 18px 56px}
 
+  /* header */
   header{text-align:center;padding:14px 6px 24px}
-  header h1{font-family:"Outfit",sans-serif;font-size:38px;font-weight:800;line-height:1.1;margin:0;letter-spacing:-.02em}
-  .tagline{color:var(--muted);font-size:15.5px;margin:8px auto 0;max-width:560px}
+  .logo-mark{width:58px;height:58px;margin:0 auto 14px;border-radius:12px;background:var(--ink);color:var(--ink-text);display:flex;align-items:center;justify-content:center;border:1px solid var(--ink)}
+  .logo-mark svg{width:26px;height:26px;fill:currentColor;display:block}
+  header h1{font-size:36px;font-weight:800;line-height:1.1;margin:0;letter-spacing:-.02em}
+  .tagline{color:var(--muted);font-size:15.5px;font-weight:600;margin:8px auto 0;max-width:560px}
   .pill-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
-  .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow-sm)}
-  .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 3px rgba(45,212,191,.18)}
+  .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--text)}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2)}
+  .theme-row{display:flex;justify-content:center;margin-top:14px}
+  .theme-toggle{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:800;color:var(--text);padding:8px 16px;min-height:44px;border-radius:999px;cursor:pointer;background:var(--surface);border:1px solid var(--border)}
+  .theme-toggle svg{width:18px;height:18px;flex:0 0 auto;display:block}
+  .theme-toggle .icon-sun{display:none}
+  :root[data-theme="dark"] .theme-toggle .icon-sun{display:block}
+  :root[data-theme="dark"] .theme-toggle .icon-moon{display:none}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme]) .theme-toggle .icon-sun{display:block}
+    :root:not([data-theme]) .theme-toggle .icon-moon{display:none}
+  }
 
-  /* platform switcher */
+  /* platform switcher — flat cards, active one uses the ink background */
   .platform-switch{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
   @media (max-width:560px){.platform-switch{grid-template-columns:repeat(2,1fr)}}
-  .plat{border:1px solid var(--hairline);background:var(--glass-soft);color:var(--text);border-radius:18px;padding:14px 10px 12px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:76px;transition:all .15s ease;box-shadow:0 4px 14px rgba(31,41,55,.04)}
-  .plat:hover:not(:disabled){transform:translateY(-1px)}
-  .plat:disabled{opacity:.5;cursor:not-allowed;transform:none}
-  .plat .p-name{font-family:"Outfit",sans-serif;font-weight:800;font-size:16.5px;line-height:1.2;display:inline-flex;align-items:center;gap:8px}
+  .plat{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:12px;padding:14px 10px 12px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:76px}
+  .plat:disabled{cursor:not-allowed}
+  .plat .p-name{font-weight:800;font-size:16.5px;line-height:1.2;display:inline-flex;align-items:center;gap:8px}
   .plat .p-dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
   .plat .p-kind{font-size:12px;font-weight:700;color:var(--muted)}
   .plat .p-count{font-size:11.5px;font-weight:800;color:var(--faint);font-variant-numeric:tabular-nums}
-  .plat.active{background:var(--ink);color:var(--ink-text);border-color:transparent;box-shadow:0 12px 26px rgba(0,0,0,.22)}
-  .plat.active .p-kind,.plat.active .p-count{color:var(--ink-text);opacity:.75}
+  .plat.active{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
+  .plat.active .p-kind,.plat.active .p-count{color:var(--ink-text)}
   .active-line{margin:14px 0 0;font-size:14.5px;color:var(--muted)}
   .active-line strong{color:var(--text)}
 
-  section.glass{background:var(--glass);border:1px solid var(--glass-border);border-radius:24px;padding:26px 24px 22px;margin-top:20px;box-shadow:var(--shadow);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5)}
-  h2{font-family:"Outfit",sans-serif;font-size:22px;font-weight:700;margin:0 0 6px;line-height:1.25;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
-  h2 .step-num{flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--shadow-sm)}
-  .hint{color:var(--muted);font-size:14.5px;margin:0 0 14px}
+  /* flat cards */
+  section.glass{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:26px 24px 22px;margin-top:20px}
+  section.glass:first-of-type{margin-top:6px}
+  h2{font-size:22px;font-weight:700;margin:0 0 6px;line-height:1.25;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+  h2 .step-num{flex:0 0 auto;width:30px;height:30px;border-radius:8px;background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+  .hint{color:var(--muted);font-size:14.5px;font-weight:600;margin:0 0 14px}
   .hint.small{font-size:13.5px;margin:8px 0 0}
   label{font-weight:700;font-size:14px;display:block;margin:16px 0 6px}
   label:first-of-type{margin-top:0}
 
-  textarea,input[type="text"],input[type="number"],select{
-    width:100%;border:1px solid var(--field-border);border-radius:14px;background:var(--field);color:var(--text);
-    padding:11px 14px;font:inherit;font-size:15px;outline:none;transition:border-color .15s ease, box-shadow .15s ease;
+  textarea,input[type="text"],input[type="url"],input[type="number"],select{
+    width:100%;border:1px solid var(--field-border);border-radius:8px;background:var(--field);color:var(--text);
+    padding:11px 14px;font:inherit;font-size:15px;outline:none;
   }
   textarea{min-height:168px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;line-height:1.7}
-  textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(56,150,220,.18)}
-  textarea:disabled{opacity:.55}
-  .field-meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:12px;flex-wrap:wrap}
+  textarea:focus,input:focus,select:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:0}
+  .field-meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:12px}
   .field-meta .hint{margin:0}
   .link-btn{background:none;border:0;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:6px 2px;min-height:36px;text-decoration:underline;text-underline-offset:3px}
 
   .row{display:flex;gap:14px;flex-wrap:wrap}
   .row > *{flex:1;min-width:180px}
+  .row .narrow{flex:0 0 170px;min-width:150px}
 
-  .btn{border:1px solid var(--glass-border);border-radius:14px;padding:11px 20px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;background:var(--glass-strong);color:var(--text);box-shadow:var(--shadow-sm);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease}
-  .btn:hover:not(:disabled){transform:translateY(-1px)}
-  .btn:active:not(:disabled){transform:translateY(0)}
-  .btn-primary{background:var(--ink);color:var(--ink-text);border-color:transparent;box-shadow:0 12px 26px rgba(0,0,0,.22)}
-  .btn-quiet{background:var(--glass-strong)}
-  .btn-stop{border-color:rgba(194,65,12,.4);color:var(--susp)}
-  .btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+  /* flat buttons */
+  .btn{border:1px solid var(--border);border-radius:8px;padding:11px 20px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;color:var(--text);background:var(--surface-2)}
+  .btn-primary{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
+  .btn-quiet{background:var(--surface-2)}
+  .btn-stop{border-color:var(--susp);color:var(--susp);background:var(--surface)}
+  .btn:disabled{cursor:not-allowed}
+  button:focus{outline:none}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .btn-sm{min-height:40px;padding:7px 14px;font-size:14px}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
   .actions .btn{flex:1;min-width:140px}
 
-  .progress-wrap{margin-top:22px;display:none;background:var(--glass-soft);border:1px solid var(--hairline);border-radius:16px;padding:14px 16px 12px}
+  /* progress */
+  .progress-wrap{margin-top:22px;display:none;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:14px 16px 12px}
   .progress-wrap.show{display:block}
   .progress-meta{display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;color:var(--muted);margin-bottom:8px}
-  .bar{height:10px;background:var(--hairline);border-radius:999px;overflow:hidden}
-  .bar i{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#0ea5a4,#0284c7);box-shadow:0 0 12px rgba(14,165,164,.45);transition:width .3s ease}
-  .now{margin:9px 0 2px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+  .bar{height:10px;background:var(--border);border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0%;border-radius:999px;background:var(--accent-2)}
+  .now{margin:9px 0 2px;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:22px}
   .now strong{color:var(--text)}
 
+  /* summary */
   .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:20px}
-  .stat{padding:13px 4px 11px;text-align:center;border-radius:16px;background:var(--glass-soft);border:1px solid var(--hairline)}
-  .stat b{display:block;font-family:"Outfit",sans-serif;font-size:23px;font-weight:800;line-height:1.15}
-  .stat span{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+  .stat{padding:13px 4px 11px;text-align:center;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)}
+  .stat b{display:block;font-size:23px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--muted)}
   .stat.live b{color:var(--live)} .stat.susp b{color:var(--susp)} .stat.nf b{color:var(--nf)} .stat.unk b{color:var(--unk)}
   @media (max-width:560px){
     .stats{grid-template-columns:repeat(3,1fr)}
     header h1{font-size:31px}
     .wrap{padding:20px 12px 44px}
-    section.glass{padding:20px 16px 18px;border-radius:20px}
+    section.glass{padding:20px 16px 18px}
   }
 
-  .notice{border:1px solid var(--hairline);border-radius:14px;background:var(--glass-strong);padding:12px 15px;font-size:14.5px;margin-top:16px;display:none;box-shadow:var(--shadow-sm)}
+  /* notices */
+  .notice{border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:12px 15px;font-size:14.5px;margin-top:16px;display:none;color:var(--text)}
   .notice.show{display:block}
-  .notice.warn{border-color:rgba(234,179,8,.45);background:var(--nf-bg)}
-  .notice.error{border-color:rgba(249,115,22,.45);background:var(--susp-bg)}
-  .notice.ok{border-color:rgba(34,197,94,.45);background:var(--live-bg)}
+  .notice.warn{border-color:var(--nf);background:var(--nf-bg)}
+  .notice.error{border-color:var(--susp);background:var(--susp-bg)}
+  .notice.ok{border-color:var(--live);background:var(--live-bg)}
+  .notice.finished-note{display:none!important}
 
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
-  .tab{border:1px solid var(--hairline);background:var(--glass-soft);color:var(--muted);padding:8px 14px;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;min-height:38px;border-radius:999px;transition:all .15s ease}
-  .tab.active{color:var(--ink-text);background:var(--ink);border-color:transparent}
-  .list{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
-  .item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--glass-strong);border:1px solid var(--hairline);box-shadow:0 4px 14px rgba(31,41,55,.05);animation:pop .25s ease both}
-  @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-  .item .num{font-family:"Outfit",sans-serif;font-size:13px;font-weight:800;color:var(--faint);min-width:26px;height:26px;border-radius:8px;background:var(--glass-soft);border:1px solid var(--hairline);display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;flex:0 0 auto;padding:0 4px}
+  code{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:13px;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+  .mono{font-family:ui-monospace,Menlo,monospace}
+
+  /* results */
+  .tabs{display:flex;gap:6px;flex-wrap:nowrap;margin:14px 0 10px}
+  .tab{flex:1 1 auto;min-width:0;border:1px solid var(--border);color:var(--muted);padding:8px 3px;font:inherit;font-weight:700;font-size:12px;letter-spacing:-.01em;cursor:pointer;min-height:38px;border-radius:999px;white-space:nowrap;text-align:center;background:var(--surface-2)}
+  .tab .cnt{margin-left:1px;font-variant-numeric:tabular-nums;font-weight:800}
+  @media (max-width:480px){
+    .tabs{gap:4px}
+    .tab{font-size:10.5px;letter-spacing:-.02em;padding:7px 1px;min-height:36px}
+  }
+  .tab.active{background:var(--ink);color:var(--ink-text);border-color:var(--ink);font-weight:800}
+  .list{height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+  .item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border)}
+  .item .num{font-size:13px;font-weight:800;color:var(--faint);min-width:26px;height:26px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;flex:0 0 auto;padding:0 4px}
   .item .who{flex:1 1 150px;min-width:0}
   .item .uname{font-weight:700;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:14px}
   .item a{font-size:13px;font-weight:700;white-space:nowrap;padding:6px 2px}
-  .badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.04em;white-space:nowrap;padding:5px 10px;border-radius:999px;border:1px solid var(--hairline)}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.04em;white-space:nowrap;padding:5px 10px;border-radius:999px;border:1px solid var(--border)}
   .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 7px}
   .b-LIVE{color:var(--live);background:var(--live-bg)} .b-SUSPENDED{color:var(--susp);background:var(--susp-bg)} .b-NOT_FOUND{color:var(--nf);background:var(--nf-bg)} .b-UNKNOWN{color:var(--unk);background:var(--unk-bg)} .b-ERROR{color:var(--err);background:var(--err-bg)}
-  .empty{padding:34px 14px;text-align:center;color:var(--muted);font-size:15px;border:1.5px dashed var(--field-border);border-radius:18px;background:var(--glass-soft)}
-  .empty strong{color:var(--text);display:block;font-family:"Outfit",sans-serif;font-size:17px;margin-bottom:4px}
-  .footer-note{color:var(--faint);font-size:13.5px;text-align:center;margin-top:26px;padding:0 10px}
-  .backend-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--hairline);border-radius:14px;background:var(--glass-soft);padding:10px 14px;margin-top:18px;font-size:14px;font-weight:700}
-  .backend-status .bs-dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:0 0 auto}
-  .backend-status.ok .bs-dot{background:var(--live);box-shadow:0 0 0 3px var(--live-bg)}
-  .backend-status.down .bs-dot{background:#dc2626;box-shadow:0 0 0 3px var(--susp-bg)}
-  .backend-status.wrong .bs-dot{background:var(--nf);box-shadow:0 0 0 3px var(--nf-bg)}
-  .backend-status .bs-text{flex:1;min-width:180px;color:var(--muted)}
-  .backend-status .bs-text strong{color:var(--text)}
-  .backend-status .link-btn{min-height:36px;flex:0 0 auto}
-  .upload-box{border:1.5px dashed var(--field-border);background:var(--glass-soft);border-radius:18px;padding:18px;margin:6px 0 6px;transition:border-color .18s ease, background .18s ease, box-shadow .18s ease}
-  .upload-box.drag-over{border-color:var(--accent-2);background:var(--live-bg);box-shadow:0 0 0 4px rgba(14,165,164,.16)}
+  .empty{padding:34px 14px;text-align:center;color:var(--muted);font-size:15px;border:1.5px dashed var(--field-border);border-radius:8px;background:var(--surface-2)}
+  .empty strong{color:var(--text);display:block;font-size:17px;margin-bottom:4px}
+  .footer-note{color:var(--faint);font-size:13.5px;font-weight:600;text-align:center;margin-top:26px;padding:0 10px}
+
+  /* Excel upload */
+  .upload-box{border:1.5px dashed var(--field-border);background:var(--surface-2);border-radius:8px;padding:18px;margin:6px 0 6px}
   .upload-box label{margin-top:0;display:flex;align-items:center;gap:8px}
-  .upload-box input[type="file"]{width:100%;border:1px solid var(--field-border);border-radius:12px;background:var(--field);color:var(--text);padding:9px 10px;font:inherit;font-size:14.5px;min-height:44px}
-  .file-info{display:none;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--live-bg);border:1px solid rgba(34,197,94,.3);font-size:14.5px}
+  .upload-box input[type="file"]{width:100%;border:1px solid var(--field-border);border-radius:8px;background:var(--field);color:var(--text);padding:9px 10px;font:inherit;font-size:14.5px;min-height:44px}
+  .file-info{display:none;margin-top:12px;padding:12px 14px;border-radius:8px;background:var(--live-bg);border:1px solid var(--live);font-size:14.5px}
   .file-info.show{display:block}
   .file-info strong{word-break:break-all}
   .file-info .meta{color:var(--muted);font-size:13.5px;margin-top:2px}
   .or-line{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:20px 0 2px}
-  .or-line::before,.or-line::after{content:"";flex:1;border-top:1px solid var(--hairline)}
-  .drop-hint{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
-  .drop-hint svg{width:16px;height:16px;flex:0 0 auto;opacity:.75}
+  .or-line::before,.or-line::after{content:"";flex:1;border-top:1px solid var(--border)}
+  .upload-box.drag-over{border-color:var(--accent-2);background:var(--live-bg)}
+  .drop-hint{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted);font-weight:600}
+  .drop-hint svg{width:16px;height:16px;flex:0 0 auto}
   .field-actions{display:flex;gap:4px;align-items:center}
-  .time-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--faint);margin-top:7px}
-  .time-meta:empty{display:none}
+  .time-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:var(--faint);margin-top:7px;min-height:18px}
   .dist-wrap{margin-top:12px;display:none}
   .dist-wrap.show{display:block}
-  .dist-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--hairline);gap:2px}
-  .dist-bar i{display:block;height:100%;min-width:0;transition:width .4s ease}
+  .dist-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--surface-2);gap:2px}
+  .dist-bar i{display:block;height:100%;min-width:0}
   .dist-bar .d-live{background:#22c55e}.dist-bar .d-susp{background:#f97316}.dist-bar .d-nf{background:#eab308}.dist-bar .d-unk{background:#8b5cf6}.dist-bar .d-err{background:#94a3b8}
   .dist-legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:7px;font-size:12px;font-weight:700;color:var(--muted)}
   .dist-legend span{display:inline-flex;align-items:center;gap:5px}
   .dist-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .backend-status{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--muted);vertical-align:middle}
+  .backend-status .sdot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+  .backend-status.ok{color:var(--live);border-color:var(--live);background:var(--live-bg)}
+  .backend-status.ok .sdot{background:var(--live)}
+  .backend-status.bad{color:var(--susp);border-color:var(--susp);background:var(--susp-bg)}
+  .backend-status.bad .sdot{background:var(--susp)}
+  .backend-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .results-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px}
   .results-tools .search-wrap{flex:1;min-width:200px;position:relative}
   .results-tools input[type="search"]{width:100%;border:1px solid var(--field-border);border-radius:999px;background:var(--field);color:var(--text);padding:10px 14px 10px 38px;font:inherit;font-size:14px;outline:none;min-height:42px}
-  .results-tools input[type="search"]:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(56,150,220,.18)}
-  .search-wrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;opacity:.55;pointer-events:none}
-  .tab .cnt{font-variant-numeric:tabular-nums;opacity:.75;font-weight:800;margin-left:2px}
-  .kbd{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;border:1px solid var(--hairline);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--glass-strong);color:var(--muted);white-space:nowrap}
-  .btn-retry{border-color:rgba(109,40,217,.45);color:var(--unk);background:var(--unk-bg)}
-  .item .retry-one{flex:0 0 auto;border:1px solid rgba(109,40,217,.4);background:var(--unk-bg);color:var(--unk);font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;cursor:pointer;min-height:34px;white-space:nowrap}
-  .item .retry-one:disabled{opacity:.45;cursor:not-allowed}
-  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);z-index:60;max-width:min(520px,calc(100vw - 28px));background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:700;line-height:1.45;padding:12px 18px;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .22s ease, transform .22s ease;text-align:center}
-  .toast.show{opacity:1;transform:translate(-50%,0)}
-  @media (prefers-reduced-motion: reduce){.toast{transition:none}.dist-bar i{transition:none}}
-  section.glass{animation:rise .45s ease both}
-  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  @media (prefers-reduced-motion: reduce){section.glass{animation:none}}
-  .mono{font-family:ui-monospace,Menlo,monospace}
+  .results-tools input[type="search"]:focus{border-color:var(--accent);outline:2px solid var(--accent)}
+  .search-wrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;pointer-events:none;color:var(--muted)}
+  .kbd{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;border:1px solid var(--border);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--surface);color:var(--muted);white-space:nowrap}
+  .btn-retry{border-color:var(--unk);color:var(--unk);background:var(--unk-bg)}
+  .item .retry-one{flex:0 0 auto;border:1px solid var(--unk);background:var(--unk-bg);color:var(--unk);font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;cursor:pointer;min-height:34px;white-space:nowrap}
+  .item .retry-one:disabled{cursor:not-allowed}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100vw - 28px));background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:700;line-height:1.45;padding:12px 18px;border-radius:8px;opacity:0;pointer-events:none;text-align:center}
+  .toast.show{opacity:1}
+  ::placeholder{color:var(--muted);opacity:1;font-weight:600}
+  /* Hidden controls: kept in the DOM and fully functional — just not
+     visible on the page. */
+  .hidden-ctl{display:none!important}
 </style>
 </head>
 <body>
 <main class="wrap">
 
-<div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
-  <header>
+<header>
+    <div class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>
     <h1>Social Checker</h1>
     <p class="tagline">Check accounts live on Twitter, TikTok, Instagram and Facebook — one page, switch platform any time. Each platform keeps its own list and results.</p>
     <div class="pill-row"><span class="pill"><span class="dot"></span>Bulk check</span><span class="pill">Excel in &middot; Excel out</span><span class="pill">Full row details kept</span></div>
+    <div class="theme-row">
+      <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <span id="themeToggleLabel">Dark mode</span>
+      </button>
+    </div>
   </header>
 
   <!-- Platform switcher -->
@@ -275,20 +307,20 @@
         <button class="link-btn" id="clearInput" type="button">Clear</button>
       </span>
     </div>
-    <p class="hint small">Tip: press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> anywhere on this page to start the check.</p>
+    <p class="hint small hidden-ctl">Tip: press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> anywhere on this page to start the check.</p>
 
-    <div class="row">
+    <div class="row hidden-ctl">
       <div>
-        <label for="delay">Delay between checks (seconds)</label>
-        <input type="number" id="delay" value="0.7" min="0" max="10" step="0.1">
+        <label for="delay">Delay between checks (milliseconds)</label>
+        <input type="number" id="delay" value="0" min="0" max="10000" step="100">
       </div>
     </div>
 
-    <div class="backend-status" id="backendStatus" role="status">
-      <span class="bs-dot" aria-hidden="true"></span>
-      <span class="bs-text" id="backendStatusText">Backend: checking…</span>
+    <div class="backend-row" style="margin-top:16px">
+      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
       <button class="link-btn" id="backendRecheck" type="button">Recheck</button>
     </div>
+    <p class="hint small hidden-ctl" id="backendHint">Live checks use the Social Checker backend running in Termux on this phone: <span class="mono">python backend1.py</span> — keep that Termux window open while checking.</p>
 
     <div class="actions">
       <button class="btn btn-primary" id="startBtn" type="button">Start Check</button>
@@ -339,7 +371,6 @@
       <button class="tab" data-filter="LIVE" type="button">LIVE <span class="cnt" data-cnt="LIVE"></span></button>
       <button class="tab" data-filter="SUSPENDED" type="button">SUSPENDED <span class="cnt" data-cnt="SUSPENDED"></span></button>
       <button class="tab" data-filter="NOT_FOUND" type="button">NOT FOUND <span class="cnt" data-cnt="NOT_FOUND"></span></button>
-      <button class="tab" data-filter="UNKNOWN" type="button">UNKNOWN <span class="cnt" data-cnt="UNKNOWN"></span></button>
       <button class="tab" data-filter="ERROR" type="button">ERROR <span class="cnt" data-cnt="ERROR"></span></button>
     </div>
 
@@ -417,8 +448,9 @@
   var PLATFORM_ORDER = ["twitter", "tiktok", "instagram", "facebook"];
 
   function emptyCounts(){ return { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 }; }
-  function createState(){
+  function createState(id){
     return {
+      id: id,
       input: "",
       results: [],            // {username, status, seq} — seq is fixed forever
       counts: emptyCounts(),
@@ -431,21 +463,52 @@
       importedFileName: "",
       fileMetaText: "",
       fileColsText: "",
-      progress: null          // {done,total,pct,nowHtml,timeText} snapshot for restore
+      progress: null,         // {done,total,pct,nowHtml,timeText} snapshot for restore
+      rowEls: {}              // seq -> result row element currently built for this platform
     };
   }
   var store = {};
-  PLATFORM_ORDER.forEach(function(id){ store[id] = createState(); });
+  PLATFORM_ORDER.forEach(function(id){ store[id] = createState(id); });
 
   var currentPlatform = "twitter";
   var running = false, stopFlag = false, checkStartedAt = 0, toastTimer = null;
 
-  var ta = $("usernames"), delayInput = $("delay");
+  var ta = $("usernames");
   var startBtn = $("startBtn"), stopBtn = $("stopBtn");
   var listEl = $("resultList"), notice = $("notice");
 
   function P(){ return PLATFORMS[currentPlatform]; }
   function S(){ return store[currentPlatform]; }
+
+  // ---- Dark / light toggle ----
+  // The head script has already set data-theme on <html> from the saved
+  // choice (or the system setting on a first visit), so the page opened in
+  // the right theme with no flash. This only wires the header button:
+  // one tap flips data-theme, which re-keys every CSS variable at once,
+  // and saves the choice so the next visit opens the same way.
+  var themeToggle = $("themeToggle"), themeToggleLabel = $("themeToggleLabel");
+  function currentTheme(){
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  }
+  function syncThemeToggle(){
+    if(!themeToggle) return;
+    var dark = currentTheme() === "dark";
+    themeToggle.setAttribute("aria-pressed", dark ? "true" : "false");
+    themeToggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    if(themeToggleLabel) themeToggleLabel.textContent = dark ? "Light mode" : "Dark mode";
+  }
+  function applyTheme(theme){
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.style.colorScheme = theme;
+    try { localStorage.setItem("social-checker-theme", theme); } catch(e){ /* toggle still works for this visit */ }
+    syncThemeToggle();
+  }
+  if(themeToggle){
+    themeToggle.addEventListener("click", function(){
+      applyTheme(currentTheme() === "dark" ? "light" : "dark");
+    });
+  }
+  syncThemeToggle();
 
   function showToast(msg){
     var t = $("toast"); if(!t) return;
@@ -475,7 +538,7 @@
     return s.replace(/^@+/, "").replace(/\s+/g, "");
   }
   function parseInput(){
-    var st = S(), seen = {}, out = [];
+    var seen = {}, out = [];
     ta.value.split(/\r?\n/).forEach(function(line){
       var u = cleanValue(currentPlatform, line);
       if(!u) return;
@@ -490,6 +553,9 @@
   }
 
   // ---------- Excel / CSV import (column A only) ----------
+  // The exact text of a raw cell value. A number keeps every digit:
+  // String(100001234567890) is "100001234567890", never "1.00001E+14".
+  function exactCellText(v){ if(v===null||v===undefined) return ""; if(typeof v==="number") return String(v); return String(v); }
   function isHeaderRow(row, platformId){
     if(!row || !row.length) return false;
     var a = String(row[0] === null || row[0] === undefined ? "" : row[0]).trim().toLowerCase();
@@ -619,7 +685,21 @@
           wb.SheetNames.forEach(function(sheetName){
             var ws = wb.Sheets[sheetName];
             if(!ws) return;
+            // Read each sheet TWICE. The raw:false read gives the formatted
+            // text used for the row details in the exports. The raw:true
+            // read gives the real cell values for column A: with raw:false
+            // a 15–16 digit Facebook UID stored as a number comes back as
+            // scientific notation ("1.00001E+14"), which then cleans down
+            // to a wrong short number ("10000114") — UIDs get checked
+            // wrong and rows get lost. Column A therefore always comes
+            // from the raw:true value through exactCellText, so every
+            // digit of every UID is preserved exactly.
             var sheetRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+            var sheetRowsRaw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
+            sheetRows.forEach(function(row, ri){
+              var rawRow = sheetRowsRaw[ri];
+              if(row && rawRow) row[0] = exactCellText(rawRow[0]);
+            });
             var hasData = sheetRows.some(function(r){ return r && r.some(function(cell){ return String(cell === null || cell === undefined ? "" : cell).trim() !== ""; }); });
             if(!hasData) return;
             var s = 0;
@@ -701,7 +781,6 @@
     }
     return "UNKNOWN";
   }
-  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   function fetchWithTimeout(url, ms, options){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
@@ -711,12 +790,13 @@
     // can block it before it starts.
     return fetch(url, opts).finally(function(){ clearTimeout(t); });
   }
-  // Bulk endpoint: POST /check-batch with {"platform": ..., "usernames": [...], "delay": 0.7}
-  function checkBatchViaBackend(base, platform, usernames, delaySec){
+  // Bulk endpoint: POST /check-batch with {"platform": ..., "usernames": [...]}
+  // No delay is sent — each check takes only as long as the check itself.
+  function checkBatchViaBackend(base, platform, usernames){
     return fetchWithTimeout(base + "/check-batch", 30000, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ platform: platform, usernames: usernames, delay: delaySec })
+      body: JSON.stringify({ platform: platform, usernames: usernames })
     }).then(function(res){ return res.text(); }).then(function(text){
       var data;
       try { data = JSON.parse(text); } catch(e){ data = text; }
@@ -726,7 +806,7 @@
     });
   }
   // Single check: GET /check?platform=<platform>&username=<name-or-uid>
-  function checkOneViaBackend(platform, username, delaySec){
+  function checkOneViaBackend(platform, username){
     function attemptGet(base){
       var url = base + "/check?platform=" + encodeURIComponent(platform) + "&username=" + encodeURIComponent(username);
       return fetchWithTimeout(url, 15000).then(function(res){
@@ -740,7 +820,7 @@
     return attemptGet(BACKEND_BASE)
       .catch(function(){
         // Last resort: the batch endpoint with this single item.
-        return checkBatchViaBackend(BACKEND_BASE, platform, [username], delaySec)
+        return checkBatchViaBackend(BACKEND_BASE, platform, [username])
           .then(function(map){ return map[username] || "ERROR"; })
           .catch(function(){ return "ERROR"; });
       });
@@ -781,18 +861,18 @@
     var cntMap = { ALL: st.results.length, LIVE: counts.LIVE, SUSPENDED: counts.SUSPENDED, NOT_FOUND: counts.NOT_FOUND, UNKNOWN: counts.UNKNOWN, ERROR: counts.ERROR };
     document.querySelectorAll("[data-cnt]").forEach(function(el){
       var v = cntMap[el.getAttribute("data-cnt")] || 0;
-      el.textContent = "(" + v + ")";
+      el.textContent = v ? "(" + v + ")" : "";
     });
+    // The distribution bar is shown from the START of a run (progress set,
+    // all widths 0%) so it never appears mid-run and pushes content down.
     var total = st.results.length;
-    $("distWrap").classList.toggle("show", total > 0);
-    if(total > 0){
-      var pairs = [["Live", counts.LIVE], ["Susp", counts.SUSPENDED], ["Nf", counts.NOT_FOUND], ["Unk", counts.UNKNOWN], ["Err", counts.ERROR]];
-      pairs.forEach(function(p){
-        var pct = Math.round(p[1] / total * 100);
-        $("dist" + p[0]).style.width = (p[1] ? Math.max(2, pct) : 0) + "%";
-        $("lg" + p[0]).textContent = pct + "%";
-      });
-    }
+    $("distWrap").classList.toggle("show", total > 0 || !!st.progress);
+    var pairs = [["Live", counts.LIVE], ["Susp", counts.SUSPENDED], ["Nf", counts.NOT_FOUND], ["Unk", counts.UNKNOWN], ["Err", counts.ERROR]];
+    pairs.forEach(function(p){
+      var pct = total > 0 ? Math.round(p[1] / total * 100) : 0;
+      $("dist" + p[0]).style.width = (total > 0 && p[1] ? Math.max(2, pct) : 0) + "%";
+      $("lg" + p[0]).textContent = pct + "%";
+    });
     var has = total > 0;
     $("downloadBtn").disabled = !has;
     $("fullExcelBtn").disabled = (total - counts.SUSPENDED) === 0;
@@ -805,49 +885,130 @@
     retryBtn.textContent = "Retry UNKNOWN & ERROR (" + retryCount + ")";
     renderPlatformCounts();
   }
-  function renderList(){
-    var st = S(), p = P();
+
+  // ----- Result list: rows are appended one by one as results arrive -----
+  // The list box has a fixed height, and during a run the list is NEVER
+  // rebuilt — each result's row element is built once and inserted in seq
+  // order. A full rebuild happens only on filter / search / platform
+  // change and on clear.
+  function rowVisible(st, r){
+    if(st.filter !== "ALL" && r.status !== st.filter) return false;
+    if(st.search && r.username.toLowerCase().indexOf(st.search) === -1) return false;
+    return true;
+  }
+  function emptyHtml(st){
+    var p = PLATFORMS[st.id];
     if(!st.results.length){
-      listEl.innerHTML = '<div class="empty"><strong>No results yet</strong>Add ' + p.kindPlural + ' above and press Start Check — results will appear here one by one, each with its number.</div>';
-      return;
+      return '<div class="empty"><strong>No results yet</strong>Add ' + p.kindPlural + ' above and press Start Check — results will appear here one by one, each with its number.</div>';
     }
-    var items = [];
-    st.results.forEach(function(r, i){
-      if(st.filter !== "ALL" && r.status !== st.filter) return;
-      if(st.search && r.username.toLowerCase().indexOf(st.search) === -1) return;
-      items.push({ r: r, n: (r.seq || i + 1), idx: i });
-    });
-    items.sort(function(a, b){ return a.n - b.n; });
-    if(!items.length){
-      listEl.innerHTML = st.search
-        ? '<div class="empty"><strong>No match for &ldquo;' + st.search.replace(/</g, "&lt;") + '&rdquo;</strong>Try a different search, or clear the search box.</div>'
-        : '<div class="empty"><strong>Nothing in this category</strong>Try another filter.</div>';
-      return;
+    if(st.search){
+      return '<div class="empty"><strong>No match for &ldquo;' + st.search.replace(/</g, "&lt;") + '&rdquo;</strong>Try a different search, or clear the search box.</div>';
     }
-    listEl.innerHTML = "";
-    items.forEach(function(it){
-      var r = it.r;
-      var div = document.createElement("div"); div.className = "item";
-      var num = document.createElement("span"); num.className = "num"; num.textContent = it.n + ".";
-      var who = document.createElement("div"); who.className = "who";
-      var name = document.createElement("span"); name.className = "uname"; name.textContent = p.display(r.username);
-      who.appendChild(name);
-      // Only the username / UID is shown here — nothing else. The rest of
-      // the item's row from the uploaded file appears only in the Excel downloads.
-      var badge = document.createElement("span"); badge.className = "badge b-" + r.status; badge.textContent = badgeLabel(r.status);
-      div.appendChild(num); div.appendChild(who); div.appendChild(badge);
-      if(r.status === "UNKNOWN" || r.status === "ERROR"){
-        var rowNos = rowNosForUser(st, r.username);
-        var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
-        rb.disabled = running;
-        rb.title = "Re-check this one — it keeps No. " + it.n + (rowNos.length ? " and file row " + rowNos.join(", ") : "");
-        (function(idx){ rb.addEventListener("click", function(){ startRetry([idx]); }); })(it.idx);
-        div.appendChild(rb);
+    return '<div class="empty"><strong>Nothing in this category</strong>Try another filter.</div>';
+  }
+  function updateRowStatus(st, r, div){
+    // Refresh a row's badge and Retry button in place — the row element
+    // itself is never moved or recreated.
+    var badge = div._badge;
+    badge.className = "badge b-" + r.status;
+    badge.textContent = badgeLabel(r.status);
+    var wantRetry = (r.status === "UNKNOWN" || r.status === "ERROR");
+    if(wantRetry && !div._retry){
+      var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
+      rb.addEventListener("click", function(){
+        if(store[currentPlatform] !== st) return;
+        var idx = st.results.indexOf(r);
+        if(idx > -1) startRetry([idx]);
+      });
+      div.insertBefore(rb, div._link);
+      div._retry = rb;
+    } else if(!wantRetry && div._retry){
+      div._retry.remove();
+      div._retry = null;
+    }
+    if(div._retry){
+      div._retry.disabled = running;
+      var rowNos = rowNosForUser(st, r.username);
+      div._retry.title = "Re-check this one — it keeps No. " + r.seq + (rowNos.length ? " and file row " + rowNos.join(", ") : "");
+    }
+  }
+  function buildRowEl(st, r){
+    var p = PLATFORMS[st.id];
+    var div = document.createElement("div"); div.className = "item";
+    div.setAttribute("data-seq", r.seq);
+    var num = document.createElement("span"); num.className = "num"; num.textContent = r.seq + ".";
+    var who = document.createElement("div"); who.className = "who";
+    var name = document.createElement("span"); name.className = "uname"; name.textContent = p.display(r.username);
+    who.appendChild(name);
+    // Only the number, the username / UID, the status badge, a Retry
+    // button (UNKNOWN / ERROR only) and the profile link are shown here —
+    // nothing else. The rest of the item's row from the uploaded file
+    // appears only in the Excel downloads.
+    var badge = document.createElement("span");
+    var link = document.createElement("a"); link.href = p.profileUrl(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = p.viewLabel + " ↗";
+    div.appendChild(num); div.appendChild(who); div.appendChild(badge); div.appendChild(link);
+    div._badge = badge; div._link = link; div._retry = null;
+    updateRowStatus(st, r, div);
+    return div;
+  }
+  function insertResultRow(st, r){
+    var el = buildRowEl(st, r);
+    st.rowEls[r.seq] = el;
+    var empty = listEl.querySelector(".empty");
+    if(empty) empty.remove();
+    // Insert in seq order: before the first row with a higher seq,
+    // otherwise at the end.
+    var ref = null, children = listEl.children;
+    for(var i = 0; i < children.length; i++){
+      var s = parseInt(children[i].getAttribute("data-seq"), 10);
+      if(!isNaN(s) && s > r.seq){ ref = children[i]; break; }
+    }
+    if(ref) listEl.insertBefore(el, ref); else listEl.appendChild(el);
+  }
+  function appendResultRow(st, r){
+    if(!rowVisible(st, r)) return; // hidden by the active filter / search
+    insertResultRow(st, r);
+  }
+  function syncRowAfterRetry(st, r){
+    var el = st.rowEls[r.seq];
+    var inDom = !!(el && el.parentNode === listEl);
+    if(rowVisible(st, r)){
+      if(inDom) updateRowStatus(st, r, el); // badge + Retry updated in place
+      else insertResultRow(st, r);
+    } else if(inDom){
+      el.parentNode.removeChild(el);
+      if(!listEl.querySelector(".item")){
+        listEl.innerHTML = emptyHtml(st);
+        st.rowEls = {};
       }
-      var link = document.createElement("a"); link.href = p.profileUrl(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = p.viewLabel + " ↗";
-      div.appendChild(link);
-      listEl.appendChild(div);
+    }
+  }
+  function refreshRetryButtons(st){
+    Object.keys(st.rowEls).forEach(function(k){
+      var el = st.rowEls[k];
+      if(el && el._retry) el._retry.disabled = running;
     });
+  }
+  function renderList(){
+    // Full rebuild — used only on filter / search / platform change,
+    // on clear, and at the start of a run (when the list is empty anyway).
+    var st = S();
+    listEl.innerHTML = "";
+    st.rowEls = {};
+    if(!st.results.length){
+      listEl.innerHTML = emptyHtml(st);
+      return;
+    }
+    var any = false;
+    sortedResults(st).forEach(function(r){
+      if(!rowVisible(st, r)) return;
+      insertResultRow(st, r);
+      any = true;
+    });
+    if(!any){
+      listEl.innerHTML = emptyHtml(st);
+      st.rowEls = {};
+    }
   }
   function renderFilterTabs(){
     var st = S();
@@ -996,12 +1157,8 @@
     ta.disabled = on;
     $("excelFile").disabled = on;
     document.querySelectorAll(".plat").forEach(function(b){ b.disabled = on; });
-    renderStats(); renderList();
-  }
-  function delaySeconds(){
-    var d = parseFloat(delayInput.value);
-    if(isNaN(d) || d < 0) d = 0.7;
-    return d;
+    renderStats();
+    refreshRetryButtons(S());
   }
 
   // ---------- Backend connection ----------
@@ -1012,15 +1169,15 @@
   // "Social Checker Backend".
   var backendState = "unknown"; // unknown | checking | ok | down
   function renderBackendStatus(){
-    var box = $("backendStatus"), txt = $("backendStatusText");
-    if(!box || !txt) return;
-    box.classList.remove("ok", "down", "wrong");
+    var pill = $("backendStatus"), txt = $("backendStatusText");
+    if(!pill || !txt) return;
+    pill.classList.remove("ok"); pill.classList.remove("bad");
     if(backendState === "ok"){
-      box.classList.add("ok");
-      txt.innerHTML = "<strong>Backend: Connected</strong> — running in Termux on this phone, ready to check.";
+      pill.classList.add("ok");
+      txt.textContent = "Backend: Connected — running in Termux on this phone, ready to check.";
     } else if(backendState === "down"){
-      box.classList.add("down");
-      txt.innerHTML = "<strong>Backend: Not reachable</strong> — run <span class=\"mono\">python backend1.py</span> in Termux on this phone, then tap Recheck.";
+      pill.classList.add("bad");
+      txt.textContent = "Backend: Not reachable — run python backend1.py in Termux on this phone, then tap Recheck.";
     } else {
       txt.textContent = "Backend: checking…";
     }
@@ -1066,6 +1223,10 @@
   });
 
   // ---------- Start check ----------
+  // No delay anywhere: 5 checks run at once, and each worker starts its
+  // next check the moment its previous one finishes — a check takes only
+  // as long as the check itself takes. Results are kept sorted by their
+  // original seq number and appended to the list one by one.
   startBtn.addEventListener("click", function(){
     if(!gateBackend(function(){ startBtn.click(); })) return;
     var pid = currentPlatform, p = PLATFORMS[pid], st = store[pid];
@@ -1075,36 +1236,44 @@
       ta.focus(); return;
     }
     hideNotice();
-    st.results = []; st.counts = emptyCounts();
+    st.results = []; st.counts = emptyCounts(); st.rowEls = {};
     st.progress = { done: 0, total: names.length, pct: 0, nowHtml: "", timeText: "" };
     renderStats(); renderList(); renderProgress();
     stopFlag = false; setRunning(true);
     checkStartedAt = Date.now();
-    var delay = delaySeconds();
     var done = 0, backendFailed = 0;
+    var CONCURRENCY = 5;
+    var nextIndex = 0;
 
-    (function next(i){
-      if(currentPlatform !== pid){ setRunning(false); return; }
-      if(stopFlag || i >= names.length){
-        setRunning(false);
-        recomputeCounts(st); renderStats(); renderList();
-        st.progress = { done: done, total: names.length, pct: names.length ? Math.round(done / names.length * 100) : 0,
-          nowHtml: stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.",
-          timeText: "Finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " of " + names.length + " checked" };
-        renderProgress();
-        if(backendFailed === names.length && names.length){
-          showNotice("error", "No check could be completed, so everything came back ERROR. The checker service does not seem to be reachable right now — please try again in a little while.");
-        } else if(!stopFlag && st.counts.LIVE > 0){
-          showNotice("ok", "Check finished — " + st.counts.LIVE + " LIVE found on " + p.name + ". \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (st.importedFileName ? " with all of their original details from " + st.importedFileName : "") + ", and \u2018Download Excel — all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones. SUSPENDED items stay on this page only — they are not in any Excel file.");
-        }
-        return;
+    function finishCheck(){
+      setRunning(false);
+      recomputeCounts(st); renderStats();
+      st.progress = { done: done, total: names.length, pct: names.length ? Math.round(done / names.length * 100) : 0,
+        nowHtml: stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.",
+        timeText: "Finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " of " + names.length + " checked" };
+      renderProgress();
+      if(backendFailed === names.length && names.length){
+        showNotice("error", "No check could be completed, so everything came back ERROR. The checker service does not seem to be reachable right now — please try again in a little while.");
+      } else if(!stopFlag && st.counts.LIVE > 0){
+        showNotice("ok finished-note", "Check finished — " + st.counts.LIVE + " LIVE found on " + p.name + ". \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (st.importedFileName ? " with all of their original details from " + st.importedFileName : "") + ", and \u2018Download Excel — all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones. SUSPENDED items stay on this page only — they are not in any Excel file.");
       }
+    }
+
+    function checkWorker(){
+      if(stopFlag || nextIndex >= names.length){
+        return Promise.resolve();
+      }
+      var i = nextIndex++;
       var u = names[i];
-      st.progress.nowHtml = "Checking " + (i + 1) + " of " + names.length + ": <strong>" + p.display(u) + "</strong>";
-      $("nowText").innerHTML = st.progress.nowHtml;
-      checkOneViaBackend(pid, u, delay).then(function(status){
+      if(currentPlatform === pid){
+        st.progress.nowHtml = "Checking " + (i + 1) + " of " + names.length + ": <strong>" + p.display(u) + "</strong>";
+        $("nowText").innerHTML = st.progress.nowHtml;
+      }
+      return checkOneViaBackend(pid, u).then(function(status){
         if(status === "ERROR") backendFailed++;
-        st.results.push({ username: u, status: status, seq: i + 1 });
+        var r = { username: u, status: status, seq: i + 1 };
+        st.results.push(r);
+        st.results.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
         st.counts[status] = (st.counts[status] || 0) + 1;
         done++;
         var pct = Math.round(done / names.length * 100);
@@ -1112,14 +1281,23 @@
         var eta = done > 0 ? Math.round(elapsed / done * (names.length - done)) : 0;
         st.progress = { done: done, total: names.length, pct: pct, nowHtml: st.progress.nowHtml,
           timeText: "Elapsed " + fmtTime(elapsed) + (done < names.length ? " · About " + fmtTime(eta) + " left" : "") };
-        $("barFill").style.width = pct + "%";
-        $("progressText").textContent = done + " / " + names.length;
-        $("progressPct").textContent = pct + "%";
-        $("timeMeta").textContent = st.progress.timeText;
-        renderStats(); renderList();
-        return sleep(delay * 1000);
-      }).then(function(){ next(i + 1); });
-    })(0);
+        if(currentPlatform === pid){
+          $("barFill").style.width = pct + "%";
+          $("progressText").textContent = done + " / " + names.length;
+          $("progressPct").textContent = pct + "%";
+          $("timeMeta").textContent = st.progress.timeText;
+          renderStats();
+          appendResultRow(st, r);
+        }
+      }).then(function(){ return checkWorker(); });
+    }
+
+    var workers = [];
+    var workerCount = Math.min(CONCURRENCY, names.length);
+    for(var w = 0; w < workerCount; w++) workers.push(checkWorker());
+    if(!workers.length){ finishCheck(); } else {
+      Promise.all(workers).then(function(){ finishCheck(); });
+    }
   });
 
   // ---------- Retry (in place — number and file row never change) ----------
@@ -1132,33 +1310,37 @@
     stopFlag = false; setRunning(true);
     $("progressWrap").classList.add("show");
     checkStartedAt = Date.now();
-    var delay = delaySeconds();
     var total = idxs.length, done = 0, changed = 0;
     st.progress = { done: 0, total: total, pct: 0, nowHtml: "", timeText: "" };
     renderProgress();
+    var RETRY_CONCURRENCY = 5;
+    var retryNextPos = 0;
 
-    (function next(k){
-      if(stopFlag || k >= total){
-        setRunning(false);
-        recomputeCounts(st); renderStats(); renderList();
-        st.progress = { done: done, total: total, pct: total ? Math.round(done / total * 100) : 0,
-          nowHtml: stopFlag ? "Retry stopped — <strong>" + done + " / " + total + "</strong> re-checked. Positions unchanged." : "Retry finished — <strong>" + total + "</strong> re-checked in place.",
-          timeText: "Retry finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " re-checked" };
-        renderProgress();
-        if(!stopFlag){
-          showNotice("ok", "Retry finished: " + changed + " of " + total + " changed status. Every item kept its original number and its original row — in the Excel downloads each one is still at the same row it had in " + (st.importedFileName || "your file") + ", only the Status column is new.");
-          showToast("Retry done — all numbers and file rows stayed exactly where they were.");
-        }
-        return;
+    function finishRetry(){
+      setRunning(false);
+      recomputeCounts(st); renderStats();
+      st.progress = { done: done, total: total, pct: total ? Math.round(done / total * 100) : 0,
+        nowHtml: stopFlag ? "Retry stopped — <strong>" + done + " / " + total + "</strong> re-checked. Positions unchanged." : "Retry finished — <strong>" + total + "</strong> re-checked in place.",
+        timeText: "Retry finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " re-checked" };
+      renderProgress();
+      if(!stopFlag){
+        showNotice("ok", "Retry finished: " + changed + " of " + total + " changed status. Every item kept its original number and its original row — in the Excel downloads each one is still at the same row it had in " + (st.importedFileName || "your file") + ", only the Status column is new.");
+        showToast("Retry done — all numbers and file rows stayed exactly where they were.");
       }
-      var idx = idxs[k], u = st.results[idx].username;
-      var keepNo = st.results[idx].seq || (idx + 1);
+    }
+    function retryWorker(){
+      if(stopFlag || retryNextPos >= total){
+        return Promise.resolve();
+      }
+      var k = retryNextPos++;
+      var idx = idxs[k], r = st.results[idx], u = r.username;
+      var keepNo = r.seq || (idx + 1);
       var keepRows = rowNosForUser(st, u);
       st.progress.nowHtml = "Re-checking " + (k + 1) + " of " + total + ": <strong>" + p.display(u) + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
       $("nowText").innerHTML = st.progress.nowHtml;
-      checkOneViaBackend(pid, u, delay).then(function(status){
-        if(st.results[idx].status !== status) changed++;
-        st.results[idx].status = status;
+      return checkOneViaBackend(pid, u).then(function(status){
+        if(r.status !== status) changed++;
+        r.status = status; // in place — same index, same seq, same file row
         recomputeCounts(st);
         done++;
         var pct = Math.round(done / total * 100);
@@ -1170,10 +1352,16 @@
         $("progressText").textContent = done + " / " + total;
         $("progressPct").textContent = pct + "%";
         $("timeMeta").textContent = st.progress.timeText;
-        renderStats(); renderList();
-        return sleep(delay * 1000);
-      }).then(function(){ next(k + 1); });
-    })(0);
+        renderStats();
+        syncRowAfterRetry(st, r);
+      }).then(function(){ return retryWorker(); });
+    }
+    var retryWorkers = [];
+    var retryWorkerCount = Math.min(RETRY_CONCURRENCY, total);
+    for(var rw = 0; rw < retryWorkerCount; rw++) retryWorkers.push(retryWorker());
+    if(!retryWorkers.length){ finishRetry(); } else {
+      Promise.all(retryWorkers).then(function(){ finishRetry(); });
+    }
   }
   $("retryBtn").addEventListener("click", function(){
     var st = S(), idxs = [];
@@ -1184,7 +1372,7 @@
   $("clearAllBtn").addEventListener("click", function(){
     if(running) return;
     var st = S();
-    st.results = []; st.counts = emptyCounts(); st.progress = null;
+    st.results = []; st.counts = emptyCounts(); st.progress = null; st.rowEls = {};
     ta.value = ""; st.input = "";
     clearImported(false);
     $("resultSearch").value = ""; st.search = "";
@@ -1344,7 +1532,7 @@
   });
   $("clearResultsBtn").addEventListener("click", function(){
     var st = S();
-    st.results = []; st.counts = emptyCounts(); st.progress = null;
+    st.results = []; st.counts = emptyCounts(); st.progress = null; st.rowEls = {};
     var rs = $("resultSearch"); if(rs) rs.value = ""; st.search = "";
     $("copyMsg").textContent = "";
     hideNotice();

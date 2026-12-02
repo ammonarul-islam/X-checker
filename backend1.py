@@ -18,7 +18,6 @@
 # headers, and after_request adds CORS to all responses (same fix as the
 # X Checker backend), so a hosted frontend on another origin can call it.
 import time
-import random
 import json
 import os
 import requests
@@ -213,14 +212,19 @@ def check_tiktok(username):
         # including nonexistent accounts, so it cannot tell a banned account
         # from a missing one. A banned account therefore comes back as
         # NOT_FOUND/UNKNOWN rather than a false SUSPENDED.
-        if "couldn't find this account" in low or "couldn’t find this account" in low:
-            return "NOT_FOUND", "not found text"
-        if "user not found" in low:
-            return "NOT_FOUND", "not found text"
-        # The profile page gave no verdict (captcha / login wall / block
-        # on some IPs): try the oEmbed endpoint before giving up.
+        #
+        # No LIVE marker on the profile page. The page's own "couldn't
+        # find this account" text is NOT trusted as the verdict: that
+        # string also ships inside TikTok's JS bundle, so a captcha /
+        # login-wall / blocked page carries it even for a live account
+        # and would give a false NOT_FOUND (this is what happens on
+        # some phone/mobile IPs). Ask the oEmbed endpoint instead —
+        # 200 with author_name means live, 400 "Something went wrong"
+        # means missing. If oEmbed cannot decide either, the honest
+        # answer is UNKNOWN (the account may be missing or this IP may
+        # be blocked); a retry can settle it.
         return check_tiktok_oembed(username)
-    except Exception as e:
+    except Exception:
         return check_tiktok_oembed(username)
 
 
@@ -285,7 +289,31 @@ def _graph_json(url):
     return r.status_code, data, (r.text or "")
 
 
-def check_facebook(uid):
+def _facebook_mobile_not_found(uid):
+    """Narrow fallback used ONLY when the Graph check cannot decide
+    (UNKNOWN). Returns True only when m.facebook.com answers HTTP 500
+    with an "Error Facebook" title for this UID — the signal a
+    nonexistent UID gives there (verified 2026-12-02: UID
+    999999999999999999 -> 500 + "Error Facebook"; live UID 4 -> 200
+    "Mark Zuckerberg"; live UID 5 -> 200 "Facebook"). Anything else
+    (200, 302, other titles, network error) returns False, so this
+    fallback can only turn an UNKNOWN into a NOT_FOUND, never into a
+    LIVE and never into a SUSPENDED."""
+    try:
+        r = requests.get(
+            "https://m.facebook.com/profile.php?id=%s" % uid,
+            headers=MOB_HEADERS, timeout=15, allow_redirects=False)
+        if r.status_code != 500:
+            return False
+        page = (r.text or "").lower()
+        if "<title>error facebook</title>" in page:
+            return True
+        return False
+    except Exception:
+        return False
+
+
+def _check_facebook_graph(uid):
     """Facebook UID check — STRICT, never LIVE by default.
 
     Verified 2026-11-30 by probing from this machine. The old method
@@ -381,6 +409,21 @@ def check_facebook(uid):
         return "ERROR", str(e)
 
 
+def check_facebook(uid):
+    """Wrapper around the strict Graph check. The Graph rules are
+    unchanged (LIVE only with a real scontent photo AND a loadable
+    object; anything else is SUSPENDED / NOT_FOUND / UNKNOWN, never
+    LIVE on weak evidence). The only addition: when Graph cannot
+    decide (UNKNOWN — e.g. Graph unreachable or rate-limited from
+    this IP), the m.facebook error page is consulted, and ONLY a
+    clear "Error Facebook" (HTTP 500) turns that UNKNOWN into a
+    NOT_FOUND. A live-but-unverifiable UID stays UNKNOWN, never LIVE."""
+    status, detail = _check_facebook_graph(uid)
+    if status == "UNKNOWN" and _facebook_mobile_not_found(uid):
+        return "NOT_FOUND", "m.facebook: Error Facebook (Graph undecided)"
+    return status, detail
+
+
 
 PLATFORMS = {
     "twitter": ("username", check_twitter),
@@ -430,11 +473,13 @@ def check_batch():
         return jsonify({"error": "unknown platform, use twitter, tiktok, instagram or facebook"}), 400
     if not usernames:
         return jsonify({"error": "usernames list missing, send {\"platform\": \"twitter\", \"usernames\": [\"a\", \"b\"]}"}), 400
-    delay = float(data.get("delay", 0.7))
+    # No delay between checks: each check starts as soon as the previous
+    # one finishes and takes only as long as that check itself takes.
+    # (An old version slept a fixed time after every item; that wait is
+    # gone entirely — nothing here is bound to a clock.)
     results = []
     for u in usernames:
         results.append(check_one(platform, u))
-        time.sleep(random.uniform(delay, delay + 0.5))
     summary = {k: sum(1 for r in results if r["status"] == k) for k in ["LIVE", "SUSPENDED", "NOT_FOUND", "UNKNOWN", "ERROR"]}
     return jsonify({"platform": platform, "results": results, "summary": summary, "total": len(results)})
 
