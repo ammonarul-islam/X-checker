@@ -7,6 +7,12 @@
 # (webapp.user-detail.statusCode — TikTok's own codes: 0 = OK,
 # 10221 = USER_BAN, 10202 = page not found) with oEmbed only as a
 # fallback when the page carries no rehydration JSON (captcha/shell).
+# Optional TikTok session: if the user's own TikTok account cookies
+# are supplied (env var TIKTOK_COOKIES, or a tiktok_cookies.txt file
+# next to this script), the profile request is sent as a logged-in
+# user (browser-like headers + Cookie), and TikTok's own user search
+# API is tried as an extra fallback before oEmbed. Without cookies
+# the behaviour is exactly as before (public checks only).
 # Facebook UID: strict Graph picture + ?fields gate, plus an
 # m.facebook viewability gate before LIVE (a profile that redirects
 # to login is banned/disabled, not live) and a viewable-profile
@@ -102,6 +108,65 @@ MOB_HEADERS = {
 SYNDICATION_URL = "https://syndication.twitter.com/srv/timeline-profile/screen-name/{username}"
 SUSPENDED_PATTERNS = ["account suspended", "this account has been suspended", "account is suspended", "temporarily restricted"]
 NOT_FOUND_PATTERNS = ["this account doesn\u2019t exist", "this account doesn't exist", "hmm...this page doesn\u2019t exist", "try searching for another"]
+
+# ---------------- TikTok session (optional, user-supplied) ----------------
+# TikTok serves a captcha/block page to datacentre and mobile IPs, so
+# anonymous profile checks come back UNKNOWN. A real logged-in session
+# (the user's own TikTok account cookies) makes TikTok treat the
+# requests as a normal user — that is the fix the user asked for:
+# one of their own accounts logs in, and the backend checks the other
+# usernames through that session.
+#
+# Where the cookies come from (in order):
+#   1. env var TIKTOK_COOKIES — the whole Cookie header value, e.g.
+#      "sessionid=...; sid_tt=...; msToken=...; ttwid=..."
+#   2. a file named tiktok_cookies.txt next to this script, one line
+#      with the same value (a bare "sessionid=..." also works).
+# If neither exists the backend behaves exactly as before (public
+# checks only). The cookie value is NEVER logged or returned anywhere.
+def _load_tiktok_cookies():
+    env = os.environ.get("TIKTOK_COOKIES", "").strip()
+    if env:
+        return env
+    try:
+        path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "tiktok_cookies.txt")
+        with open(path, "r", encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if ln.strip()]
+        if not lines:
+            return None
+        value = "; ".join(lines)
+        if value.lower().startswith("cookie:"):
+            value = value[len("cookie:"):].strip()
+        return value or None
+    except Exception:
+        return None
+
+
+TIKTOK_COOKIES = _load_tiktok_cookies()
+print("TikTok session: loaded" if TIKTOK_COOKIES
+      else "TikTok session: not found — public checks only", flush=True)
+
+
+# Browser-like headers for TikTok requests (the profile page and the
+# search API both expect a normal browser, not a bare script).
+TT_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.tiktok.com/",
+}
+
+
+def _tiktok_headers():
+    """Headers for TikTok requests. Without a session this is exactly
+    the request as before (HEADERS, no Cookie) — no behaviour change.
+    With a session it is browser-like (Referer) plus the Cookie."""
+    if not TIKTOK_COOKIES:
+        return HEADERS
+    h = dict(TT_HEADERS)
+    h["Cookie"] = TIKTOK_COOKIES
+    return h
 
 # ---------------- Twitter / X (unchanged from X Checker) ----------------
 
@@ -202,6 +267,38 @@ def check_tiktok_oembed(username):
         return "UNKNOWN", "oEmbed error: %s" % e
 
 
+def check_tiktok_search(username):
+    """Session-only fallback: TikTok's own user search API. Called
+    only when a session cookie is loaded and the profile page gave
+    no rehydration JSON (captcha/shell page). An exact uniqueId
+    match (case-insensitive) in the returned user_list means the
+    account exists and is served to a logged-in user -> LIVE.
+    Anything else is UNKNOWN: search may lag behind (a live account
+    may not be indexed yet), so a miss is never a NOT_FOUND or
+    SUSPENDED verdict on its own."""
+    uname = username.lower()
+    try:
+        url = ("https://www.tiktok.com/api/search/user/full/?keyword=%s"
+               % requests.utils.quote(username))
+        r = requests.get(url, headers=_tiktok_headers(), timeout=15,
+                         allow_redirects=True)
+        if r.status_code != 200:
+            return "UNKNOWN", "search HTTP %s" % r.status_code
+        try:
+            data = r.json()
+        except Exception:
+            return "UNKNOWN", "search bad JSON"
+        users = data.get("user_list") or []
+        for entry in users:
+            info = (entry or {}).get("user_info") or {}
+            uid = str(info.get("uniqueId") or "").lower()
+            if uid and uid == uname:
+                return "LIVE", "search exact match (session)"
+        return "UNKNOWN", "search no exact match"
+    except Exception as e:
+        return "UNKNOWN", "search error: %s" % e
+
+
 def _tiktok_rehydration(page):
     """Parse the profile page's __UNIVERSAL_DATA_FOR_REHYDRATION__
     JSON and return (statusCode, userInfo-or-None). Returns
@@ -235,7 +332,7 @@ def check_tiktok(username):
     uname = username.lower()
     try:
         url = f"https://www.tiktok.com/@{username}"
-        r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
+        r = requests.get(url, headers=_tiktok_headers(), timeout=15, allow_redirects=True)
         page = r.text or ""
         if r.status_code == 404:
             return "NOT_FOUND", "HTTP 404"
@@ -262,8 +359,17 @@ def check_tiktok(username):
                 return "NOT_FOUND", "TikTok statusCode 10202 (page not found)"
             return "UNKNOWN", "TikTok statusCode %s" % code
         # No rehydration JSON: captcha/shell page, not a profile
-        # response. Only oEmbed can still speak, and only a positive
-        # answer counts — a negative one may just be the block.
+        # response. With a session, try TikTok's own search next —
+        # a logged-in search can still find the account. Only a
+        # positive search answer counts; a miss stays UNKNOWN (never
+        # NOT_FOUND/SUSPENDED — the search index may lag). Without a
+        # session, or after a search miss, only oEmbed can still
+        # speak, and only a positive answer counts — a negative one
+        # may just be the block.
+        if TIKTOK_COOKIES:
+            status, detail = check_tiktok_search(username)
+            if status == "LIVE":
+                return status, detail
         return check_tiktok_oembed(username)
     except Exception:
         return check_tiktok_oembed(username)
