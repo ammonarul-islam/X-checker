@@ -170,6 +170,10 @@
   .badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.04em;white-space:nowrap;padding:5px 10px;border-radius:999px;border:1px solid var(--border)}
   .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 7px}
   .b-LIVE{color:var(--live);background:var(--live-bg)} .b-SUSPENDED{color:var(--susp);background:var(--susp-bg)} .b-NOT_FOUND{color:var(--nf);background:var(--nf-bg)} .b-UNKNOWN{color:var(--unk);background:var(--unk-bg)} .b-ERROR{color:var(--err);background:var(--err-bg)}
+  .b-WRONG_PASSWORD{color:var(--err);background:var(--err-bg)} .b-LOCKED{color:var(--err);background:var(--err-bg)}
+  .mode-switch{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
+  .mode-btn{flex:1;min-width:140px}
+  .mode-btn.active{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
   .empty{padding:34px 14px;text-align:center;color:var(--muted);font-size:15px;border:1.5px dashed var(--field-border);border-radius:8px;background:var(--surface-2)}
   .empty strong{color:var(--text);display:block;font-size:17px;margin-bottom:4px}
   .footer-note{color:var(--faint);font-size:13.5px;font-weight:600;text-align:center;margin-top:26px;padding:0 10px}
@@ -242,13 +246,17 @@
   <!-- Input -->
   <section class="glass" aria-labelledby="inHead">
     <h2 id="inHead"><span class="step-num">1</span>Add usernames</h2>
+    <div class="mode-switch" role="group" aria-label="Check mode">
+      <button class="btn btn-sm mode-btn active" id="modePublicBtn" type="button">Public check</button>
+      <button class="btn btn-sm mode-btn" id="modeLoginBtn" type="button">Login check</button>
+    </div>
     <p class="hint">Upload an Excel file, or write usernames below. A leading <span class="mono">@</span> is fine — it will be removed automatically. Duplicates are checked only once.</p>
 
     <div class="upload-box" id="dropZone">
       <label for="excelFile">Upload Excel file (.xlsx, .xls or .csv)</label>
       <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
       <p class="drop-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>You can also drag &amp; drop the file anywhere on this box.</p>
-      <p class="hint small">Only the usernames in <strong>column A</strong> will be checked. The other columns in each row will <strong>not</strong> be checked — they are kept as that username&rsquo;s details. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
+      <p class="hint small" id="uploadHint">Only the usernames in <strong>column A</strong> will be checked. The other columns in each row will <strong>not</strong> be checked — they are kept as that username&rsquo;s details. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
       <div class="file-info" id="fileInfo">
         <strong id="fileName"></strong>
         <div class="meta" id="fileMeta"></div>
@@ -396,6 +404,11 @@
   var results = []; // {username, status} — kept in check order, shown numbered 1, 2, 3…
   var running = false, stopFlag = false, filter = "ALL";
   var searchQuery = "", checkStartedAt = 0, toastTimer = null;
+  var checkMode = "public"; // "public" (default, as before) | "login"
+  // Login mode only: passwords from column B of an uploaded file, keyed by
+  // lowercase username. In memory only — never displayed, never written to
+  // localStorage, never included in any download.
+  var loginPasswords = {};
 
   // ---- Dark / light toggle ----
   // The head script has already set data-theme on <html> from the saved
@@ -458,7 +471,44 @@
     });
     return out;
   }
-  function updateCountHint(){ $("countHint").textContent = parseUsernames().length + " usernames"; }
+  function parseLoginLine(line){
+    var s = String(line === null || line === undefined ? "" : line).trim();
+    if(!s) return null;
+    // Split on the FIRST ":" or the first whitespace, whichever comes
+    // first — so ":" and spaces inside the password itself are kept.
+    var ci = s.indexOf(":");
+    var wi = s.search(/\s/);
+    var idx = -1;
+    if(ci > -1 && wi > -1) idx = Math.min(ci, wi);
+    else if(ci > -1) idx = ci;
+    else idx = wi;
+    var u, p = "";
+    if(idx === -1){ u = s; }
+    else { u = s.slice(0, idx); p = s.slice(idx + 1).trim().replace(/^:+/, "").trim(); }
+    u = u.trim().replace(/^@+/, "").replace(/\s+/g, "");
+    if(!u) return null;
+    return { username: u, password: p };
+  }
+  function parseLoginAccounts(){
+    // One account per line: "username:password" or "username password".
+    // A line with no password falls back to the password uploaded in
+    // column B of the file (loginPasswords, memory only).
+    var seen = {}, out = [];
+    ta.value.split(/\r?\n/).forEach(function(line){
+      var a = parseLoginLine(line);
+      if(!a) return;
+      var key = a.username.toLowerCase();
+      if(seen[key]) return;
+      seen[key] = 1;
+      if(!a.password && loginPasswords[key]) a.password = loginPasswords[key];
+      out.push(a);
+    });
+    return out;
+  }
+  function updateCountHint(){
+    if(checkMode === "login") $("countHint").textContent = parseLoginAccounts().length + " accounts";
+    else $("countHint").textContent = parseUsernames().length + " usernames";
+  }
   ta.addEventListener("input", updateCountHint);
   $("clearInput").addEventListener("click", function(){ ta.value=""; updateCountHint(); ta.focus(); });
 
@@ -470,7 +520,13 @@
   function isHeaderRow(row){
     if(!row || !row.length) return false;
     var a = String(row[0] === null || row[0] === undefined ? "" : row[0]).trim().toLowerCase();
-    return ["username","user name","usernames","user","handle","x username","x user name","@username","name"].indexOf(a) > -1;
+    if(["username","user name","usernames","user","handle","x username","x user name","@username","name"].indexOf(a) > -1) return true;
+    // Login mode: a first row whose column B says "password" is a header too.
+    if(checkMode === "login"){
+      var b = String(row[1] === null || row[1] === undefined ? "" : row[1]).trim().toLowerCase();
+      if(b === "password") return true;
+    }
+    return false;
   }
   function colLetter(i){
     var s = "";
@@ -492,6 +548,8 @@
   }
   function applyImportedRows(allRows, fileName){
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = fileName || "";
+    loginPasswords = {};
+    var loginModeFile = (checkMode === "login");
     var start = 0;
     if(allRows.length && isHeaderRow(allRows[0])){
       importedHeaders = allRows[0].slice();
@@ -506,10 +564,20 @@
       var key = u.toLowerCase();
       // rowNo = the exact row number in the uploaded file (header counts as row 1,
       // so the first data row is row 2). It never changes, even after a retry.
-      importedRowsAll.push({ key: key, row: row.slice(), rowNo: i + 1 }); // every row kept, duplicates included
+      if(loginModeFile){
+        // Login mode: column B is the password. It goes ONLY into the
+        // in-memory password map — the stored row keeps column A alone, so
+        // no password (and no other column, which may hold credentials)
+        // can ever reach the page, a notice, or a download.
+        var pwCell = row[1] === null || row[1] === undefined ? "" : String(row[1]);
+        if(pwCell && !loginPasswords[key]) loginPasswords[key] = pwCell;
+        importedRowsAll.push({ key: key, row: [row[0]], rowNo: i + 1 });
+      } else {
+        importedRowsAll.push({ key: key, row: row.slice(), rowNo: i + 1 }); // every row kept, duplicates included
+      }
       if(seen[key]){ dupRows++; continue; } // checked once, but all of its rows stay for the download
       seen[key] = 1;
-      importedRowByUser[key] = row.slice();
+      importedRowByUser[key] = loginModeFile ? [row[0]] : row.slice();
       names.push(u);
     }
     if(importedHeaders && importedHeaders.length > importedColCount) importedColCount = importedHeaders.length;
@@ -521,16 +589,26 @@
     ta.value = names.join("\n");
     updateCountHint();
     $("fileName").textContent = fileName;
-    $("fileMeta").textContent = names.length + " usernames found in column A · " + importedRowsAll.length + " rows kept with all their details" +
-      (dupRows ? " · " + dupRows + " extra row" + (dupRows === 1 ? "" : "s") + " for usernames that appear more than once (kept for the download, checked once)" : "") +
-      (emptySkipped ? " · " + emptySkipped + " empty rows skipped" : "") +
-      ". Only column A will be checked.";
-    $("fileCols").textContent = "Columns kept from your file: " + columnNames().join(" · ");
+    if(loginModeFile){
+      $("fileMeta").textContent = names.length + " accounts found" + (emptySkipped ? " · " + emptySkipped + " empty rows skipped" : "") + ".";
+      $("fileCols").textContent = "Column A: username · Column B: password (never saved or exported)";
+    } else {
+      $("fileMeta").textContent = names.length + " usernames found in column A · " + importedRowsAll.length + " rows kept with all their details" +
+        (dupRows ? " · " + dupRows + " extra row" + (dupRows === 1 ? "" : "s") + " for usernames that appear more than once (kept for the download, checked once)" : "") +
+        (emptySkipped ? " · " + emptySkipped + " empty rows skipped" : "") +
+        ". Only column A will be checked.";
+      $("fileCols").textContent = "Columns kept from your file: " + columnNames().join(" · ");
+    }
     $("fileInfo").classList.add("show");
-    showNotice("ok", "File loaded: " + names.length + " usernames from column A are ready, and every row and column from " + (fileName || "the file") + " is kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details, and SUSPENDED usernames are never put into an Excel file.");
+    if(loginModeFile){
+      showNotice("ok", "File loaded: " + names.length + " accounts are ready. The passwords from column B are kept only in this page\u2019s memory for the login check \u2014 they are never shown on this page, never saved, and never included in any download. Press Start Check.");
+    } else {
+      showNotice("ok", "File loaded: " + names.length + " usernames from column A are ready, and every row and column from " + (fileName || "the file") + " is kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details, and SUSPENDED usernames are never put into an Excel file.");
+    }
   }
   function clearImported(clearList){
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = "";
+    loginPasswords = {};
     var fi = $("excelFile"); if(fi) fi.value = "";
     $("fileInfo").classList.remove("show");
     $("fileName").textContent = ""; $("fileMeta").textContent = ""; $("fileCols").textContent = "";
@@ -649,6 +727,8 @@
     if(s.indexOf("LIVE") === 0) return "LIVE";
     if(s.indexOf("SUSPEND") === 0) return "SUSPENDED";
     if(s.indexOf("NOT_FOUND") === 0 || s.indexOf("NOT FOUND") === 0) return "NOT_FOUND";
+    if(s.indexOf("WRONG") === 0) return "WRONG_PASSWORD"; // login check: password rejected
+    if(s.indexOf("LOCK") === 0) return "LOCKED"; // login check: account locked
     if(s.indexOf("ERROR") === 0 || s.indexOf("BLOCKED") === 0) return "ERROR";
     return "UNKNOWN"; // LOGIN_WALL and anything else
   }
@@ -715,6 +795,28 @@
   $("backendRecheck").addEventListener("click", function(){ probeBackend(); });
   modeSel.addEventListener("change", function(){ probeBackend(); });
 
+  // ---- Check mode switch: Public check / Login check ----
+  // Switching only re-labels the inputs (placeholder, upload hint, count
+  // hint) — the typed list and any results are left exactly as they are.
+  var publicPlaceholder = ta.getAttribute("placeholder") || "";
+  var publicUploadHint = $("uploadHint") ? $("uploadHint").innerHTML : "";
+  function setCheckMode(m){
+    checkMode = m;
+    var pub = $("modePublicBtn"), log = $("modeLoginBtn");
+    if(pub) pub.classList.toggle("active", m === "public");
+    if(log) log.classList.toggle("active", m === "login");
+    if(m === "login"){
+      ta.setAttribute("placeholder", "Siamqllk:password123\nSamiz0ep:another password\nMisuraui secret789");
+      $("uploadHint").innerHTML = "Column A is the <strong>username</strong> and column B is the <strong>password</strong>. Every account is checked by logging in with its own password \u2014 a successful login means LIVE. Passwords stay in this page\u2019s memory only: they are never shown, never saved, and never put in any download.";
+    } else {
+      ta.setAttribute("placeholder", publicPlaceholder);
+      if($("uploadHint")) $("uploadHint").innerHTML = publicUploadHint;
+    }
+    updateCountHint();
+  }
+  $("modePublicBtn").addEventListener("click", function(){ setCheckMode("public"); });
+  $("modeLoginBtn").addEventListener("click", function(){ setCheckMode("login"); });
+
   // ---- Backend check ----
   function backendCheckAt(base, username){
     var url = base + "/check?username=" + encodeURIComponent(username);
@@ -753,6 +855,51 @@
     });
   }
 
+  // ---- Login check (POST /check-login, one account at a time) ----
+  // The password travels only in this request body to the user's own
+  // backend. It is never rendered, logged, stored or exported anywhere.
+  function loginCheckAt(base, username, password){
+    var ctrl = new AbortController();
+    var t = setTimeout(function(){ ctrl.abort(); }, 30000);
+    return fetch(base + "/check-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username, password: password }),
+      signal: ctrl.signal
+    }).then(function(res){
+      return res.text().then(function(text){
+        try {
+          var data = JSON.parse(text);
+          var raw = data.status || data.result || data.state || "";
+          if(!raw && typeof data === "string") raw = data;
+          return normalizeStatus(raw);
+        } catch(e){
+          return normalizeStatus(text);
+        }
+      });
+    }).finally(function(){ clearTimeout(t); });
+  }
+  function checkViaLogin(username, password){
+    // Same base discovery as the public check: the base that answered last
+    // time first, then every known port/spelling before giving up.
+    var tried = {};
+    function tryBase(base){
+      tried[base] = 1;
+      return loginCheckAt(base, username, password).then(function(status){
+        backendBase = base;
+        setBackendStatus("ok");
+        return status;
+      });
+    }
+    var first = backendBase ? tryBase(backendBase) : Promise.reject(new Error("no known base"));
+    return first.catch(function(){
+      var rest = BACKEND_BASES.filter(function(b){ return !tried[b]; });
+      var p = Promise.reject(new Error("start"));
+      rest.forEach(function(base){ p = p.catch(function(){ return tryBase(base); }); });
+      return p.catch(function(){ setBackendStatus("bad"); return "ERROR"; });
+    });
+  }
+
   // ---- Direct browser check (hybrid: syndication, then HTML) ----
   var SUSP = ["account suspended","this account has been suspended","account is suspended","temporarily restricted"];
   var NF = ["this account doesn\u2019t exist","this account doesn't exist","hmm...this page doesn\u2019t exist","try searching for another"];
@@ -777,9 +924,19 @@
     });
   }
 
+  function bumpCount(status){
+    // WRONG_PASSWORD and LOCKED are login-check outcomes; everywhere the
+    // page totals errors — the summary tiles, the ERROR tab count and the
+    // distribution bar's ERROR slice — they count as ERROR.
+    var k = (status === "WRONG_PASSWORD" || status === "LOCKED") ? "ERROR" : status;
+    counts[k] = (counts[k] || 0) + 1;
+  }
+  function isRetryable(status){
+    return status === "UNKNOWN" || status === "ERROR" || status === "WRONG_PASSWORD" || status === "LOCKED";
+  }
   function recomputeCounts(){
     counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
-    results.forEach(function(r){ counts[r.status] = (counts[r.status] || 0) + 1; });
+    results.forEach(function(r){ bumpCount(r.status); });
   }
   function sortedResults(){
     // Always work in original-number order, never in "last updated" order.
@@ -844,7 +1001,7 @@
   }
 
   function badgeLabel(s){
-    return { LIVE:"LIVE", SUSPENDED:"SUSPENDED", NOT_FOUND:"NOT FOUND", UNKNOWN:"UNKNOWN", ERROR:"ERROR" }[s] || s;
+    return { LIVE:"LIVE", SUSPENDED:"SUSPENDED", NOT_FOUND:"NOT FOUND", UNKNOWN:"UNKNOWN", ERROR:"ERROR", WRONG_PASSWORD:"WRONG PASSWORD", LOCKED:"LOCKED" }[s] || s;
   }
 
   function renderList(){
@@ -857,7 +1014,11 @@
     // the status in place — the number never changes.
     var items = [];
     results.forEach(function(r, i){
-      if(filter !== "ALL" && r.status !== filter) return;
+      if(filter !== "ALL"){
+        // WRONG_PASSWORD and LOCKED live under the ERROR tab.
+        var st = (filter === "ERROR" && (r.status === "WRONG_PASSWORD" || r.status === "LOCKED")) ? "ERROR" : r.status;
+        if(st !== filter) return;
+      }
       if(searchQuery && r.username.toLowerCase().indexOf(searchQuery) === -1) return;
       items.push({ r:r, n:(r.seq || i + 1), idx:i });
     });
@@ -884,7 +1045,7 @@
       div.appendChild(num); div.appendChild(who);
       var rowNos = rowNosForUser(r.username);
       div.appendChild(badge);
-      if((r.status === "UNKNOWN" || r.status === "ERROR")){
+      if(isRetryable(r.status)){
         var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
         rb.disabled = running;
         rb.title = "Re-check this one — it keeps No. " + it.n + (rowNos.length ? " and file row " + rowNos.join(", ") : "");
@@ -921,7 +1082,8 @@
       if(!text || !text.trim()){ showToast("The clipboard is empty — nothing to paste."); return; }
       ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" + text.trim() : text.trim();
       updateCountHint();
-      showToast("Pasted — " + parseUsernames().length + " usernames in the list now.");
+      if(checkMode === "login") showToast("Pasted — " + parseLoginAccounts().length + " accounts in the list now.");
+      else showToast("Pasted — " + parseUsernames().length + " usernames in the list now.");
     }).catch(function(){
       showNotice("warn", "Clipboard access was blocked by the browser — paste into the box with your keyboard instead.");
       ta.focus();
@@ -972,8 +1134,24 @@
   }
 
   startBtn.addEventListener("click", function(){
-    var names = parseUsernames();
-    if(!names.length){ showNotice("warn", "Enter at least one username first — one per line."); ta.focus(); return; }
+    var loginMode = (checkMode === "login");
+    var names = [], pwByKey = {}, skippedNoPw = [];
+    if(loginMode){
+      var accounts = parseLoginAccounts();
+      if(!accounts.length){ showNotice("warn", "Enter at least one account first — one per line, as username:password."); ta.focus(); return; }
+      accounts.forEach(function(a){
+        if(a.password){ names.push(a.username); pwByKey[a.username.toLowerCase()] = a.password; }
+        else skippedNoPw.push(a.username);
+      });
+      if(!names.length){
+        showNotice("warn", "None of the " + accounts.length + " accounts has a password, so nothing can be login-checked. Write each line as username:password, or upload a file with the passwords in column B.");
+        ta.focus(); return;
+      }
+    } else {
+      names = parseUsernames();
+      if(!names.length){ showNotice("warn", "Enter at least one username first — one per line."); ta.focus(); return; }
+    }
+    var useBackend = loginMode || modeSel.value === "backend";
     hideNotice();
     results = []; counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
     renderStats(); renderList();
@@ -981,21 +1159,25 @@
     $("progressWrap").classList.add("show");
     checkStartedAt = Date.now();
     $("timeMeta").textContent = "";
+    if(skippedNoPw.length){
+      // Usernames only — a password is never written into a notice.
+      showNotice("warn", skippedNoPw.length + " account" + (skippedNoPw.length === 1 ? " was" : "s were") + " skipped — no password: " + skippedNoPw.map(function(u){ return "@" + u; }).join(", ") + ". Add the password after the username (username:password) or in column B of the file to check " + (skippedNoPw.length === 1 ? "it" : "them") + ".");
+    }
 
     var done = 0, backendFailed = 0;
-    var CONCURRENCY = 5;
+    var CONCURRENCY = loginMode ? 1 : 5; // logins always run one at a time, never in parallel
     var nextIndex = 0;
 
     function finishCheck(){
       setRunning(false); renderStats();
       $("timeMeta").textContent = "Finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " of " + names.length + " checked";
       $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
-      if(modeSel.value==="backend" && backendFailed === names.length && names.length){
+      if(useBackend && backendFailed === names.length && names.length){
         setBackendStatus("bad");
         showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
       } else if(!stopFlag && counts.LIVE > 0){
         showNotice("ok finished-note", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
-      } else if(modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
+      } else if(!loginMode && modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
         showNotice("warn", "Everything came back UNKNOWN — when checking directly from the browser, X usually blocks it (CORS / login wall). Use the Backend API method instead.");
       }
     }
@@ -1007,17 +1189,19 @@
       var i = nextIndex++;
       var u = names[i];
       $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
-      var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
+      var fn = loginMode ? function(x){ return checkViaLogin(x, pwByKey[x.toLowerCase()]); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
       return fn(u).then(function(status){
-        if(status === "ERROR" && modeSel.value === "backend") backendFailed++;
+        if(status === "ERROR" && useBackend) backendFailed++;
         // seq is fixed forever at this moment: it is the number shown on the
         // page and the position this username keeps through filters, searches,
         // retries and every download. With parallel checks a later username
         // can finish first, so results are kept sorted by seq — a result
         // that finishes early is inserted in its original numbered place.
-        results.push({ username: u, status: status, seq: i + 1 });
+        var entry = { username: u, status: status, seq: i + 1 };
+        if(loginMode){ entry.login = true; entry.password = pwByKey[u.toLowerCase()]; } // in memory for retry only — never shown, never exported
+        results.push(entry);
         results.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
-        counts[status] = (counts[status] || 0) + 1;
+        bumpCount(status);
         done++;
         var pct = Math.round(done / names.length * 100);
         $("barFill").style.width = pct + "%";
@@ -1056,7 +1240,8 @@
     $("progressText").textContent = "0 / " + total;
     $("progressPct").textContent = "0%";
 
-    var RETRY_CONCURRENCY = 5;
+    var anyLogin = idxs.some(function(i){ return results[i] && results[i].login; });
+    var RETRY_CONCURRENCY = anyLogin ? 1 : 5; // login retries also run one at a time, never in parallel
     var retryNextPos = 0;
     function finishRetry(){
       setRunning(false);
@@ -1079,7 +1264,7 @@
       var keepNo = results[idx].seq || (idx + 1);
       var keepRows = rowNosForUser(u);
       $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
-      var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
+      var fn = results[idx].login ? function(x){ return checkViaLogin(x, results[idx].password); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
       return fn(u).then(function(status){
         if(results[idx].status !== status) changed++;
         results[idx].status = status; // in place — same index, same seq, same file row
@@ -1104,7 +1289,7 @@
   }
   $("retryBtn").addEventListener("click", function(){
     var idxs = [];
-    results.forEach(function(r, i){ if(r.status === "UNKNOWN" || r.status === "ERROR") idxs.push(i); });
+    results.forEach(function(r, i){ if(isRetryable(r.status)) idxs.push(i); });
     startRetry(idxs);
   });
 
@@ -1116,6 +1301,11 @@
     // 1, 2, 3… inside each category — so a username keeps the same number
     // everywhere: page, filters, retries and files.
     var order = ["LIVE","SUSPENDED","NOT_FOUND","UNKNOWN","ERROR"];
+    // Login-check statuses join the .txt only when they actually occur, so
+    // a public check produces exactly the same file as before. Usernames
+    // only — a password never goes into the .txt.
+    if(results.some(function(r){ return r.status === "WRONG_PASSWORD"; })) order.push("WRONG_PASSWORD");
+    if(results.some(function(r){ return r.status === "LOCKED"; })) order.push("LOCKED");
     var sorted = sortedResults();
     var lines = [];
     order.forEach(function(cat){
@@ -1134,6 +1324,21 @@
     return out;
   }
   function buildExportAoa(onlyLive){
+    // LOGIN MODE EXPORT — a hard password-safety boundary. When the results
+    // came from a login check, the Excel contains ONLY Username, Original
+    // Row, Status and Profile URL. Column B of the file was the password
+    // and other columns may hold credentials, so no original column is
+    // ever copied here, and this builder never reads an entry's password.
+    if(results.length && results.some(function(r){ return r.login; })){
+      function wantedLogin(status){ return status && status !== "SUSPENDED" && (!onlyLive || status === "LIVE"); }
+      var aoaLogin = [["Username", "Original Row", "Status", "Profile URL"]];
+      sortedResults().forEach(function(r){
+        if(!wantedLogin(r.status)) return;
+        var nos = rowNosForUser(r.username);
+        aoaLogin.push([r.username, nos.length ? nos[0] : (r.seq || ""), r.status, "https://x.com/" + r.username]);
+      });
+      return aoaLogin;
+    }
     // ORDER GUARANTEE — the heart of the retry rule:
     // With an uploaded file, rows are emitted by walking importedRowsAll in
     // its stored order, which is the file's original order, and looking the
@@ -1261,15 +1466,21 @@
   }
   $("liveExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa(true);
+    var loginExport = results.some(function(r){ return r.login; });
     downloadAoa(aoa, "x_live_results", "LIVE",
       "There are no LIVE usernames to export.",
-      function(name){ return (aoa.length - 1) + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + "." : "."); });
+      function(name){ return loginExport
+        ? (aoa.length - 1) + " LIVE rows saved to " + name + " — username, original row, status and profile link only. Passwords are never exported."
+        : (aoa.length - 1) + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + "." : "."); });
   });
   $("fullExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa(false);
+    var loginExport = results.some(function(r){ return r.login; });
     downloadAoa(aoa, "x_check_results_no_suspended", "All except SUSPENDED",
       "There is nothing to export yet — either nothing has been checked, or every result so far is SUSPENDED (SUSPENDED usernames are not included in Excel files).",
-      function(name){ return (aoa.length - 1) + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", plus its status." : ", each with its status.") + (counts.SUSPENDED ? " " + counts.SUSPENDED + " SUSPENDED username" + (counts.SUSPENDED === 1 ? " was" : "s were") + " left out, as SUSPENDED is never included in an Excel file." : ""); });
+      function(name){ return loginExport
+        ? (aoa.length - 1) + " rows saved to " + name + " — username, original row, status and profile link only. Passwords are never exported." + (counts.SUSPENDED ? " " + counts.SUSPENDED + " SUSPENDED username" + (counts.SUSPENDED === 1 ? " was" : "s were") + " left out, as SUSPENDED is never included in an Excel file." : "")
+        : (aoa.length - 1) + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", plus its status." : ", each with its status.") + (counts.SUSPENDED ? " " + counts.SUSPENDED + " SUSPENDED username" + (counts.SUSPENDED === 1 ? " was" : "s were") + " left out, as SUSPENDED is never included in an Excel file." : ""); });
   });
 
   $("downloadBtn").addEventListener("click", function(){

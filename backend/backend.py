@@ -138,10 +138,341 @@ def check_one(username):
             status = "UNKNOWN"
     return {"username": username, "status": status, "detail": detail}
 
+# ---------- X login check (Login check mode) ----------
+# Checks an account by actually logging into it with its own password,
+# using X's own web login flow (onboarding task.json) with the standard
+# web bearer token and a guest token — the same flow x.com/i/flow/login
+# uses in a browser.
+#
+# SAFETY: a password is NEVER logged, NEVER returned in any response and
+# NEVER stored. It lives only in a local variable inside one call, and
+# every log/detail string below is a fixed generic message.
+#
+# Categories returned:
+#   LIVE           - login succeeded (auth_token cookie / LoginSuccess)
+#   SUSPENDED      - X says the account is suspended
+#   NOT_FOUND      - X could not find the account
+#   WRONG_PASSWORD - the password was rejected
+#   LOCKED         - X wants a challenge: 2FA, email/phone code, captcha
+#   UNKNOWN        - rate-limited, blocked, or an unexpected response
+#   ERROR          - network failure
+#
+# Logins are processed SEQUENTIALLY with a ~2s gap between accounts
+# (see check_login_batch). Parallel logins from one IP get accounts
+# locked, so the batch endpoint never runs them concurrently.
+
+X_WEB_BEARER = "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA"
+GUEST_ACTIVATE_URL = "https://api.x.com/1.1/guest/activate.json"
+ONBOARDING_URL = "https://api.x.com/1.1/onboarding/task.json"
+LOGIN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+
+# Subtask versions used by the web login flow. These are the versions the
+# web client declares; without them X rejects the flow.
+LOGIN_SUBTASK_VERSIONS = {
+    "action_list": 2, "alert_dialog": 1, "app_download_cta": 1,
+    "check_logged_in_account": 1, "choices_selection": 3,
+    "contacts_live_sync_permission_prompt": 0, "cta": 7,
+    "email_verification": 2, "end_flow": 1, "enter_date": 1,
+    "enter_email": 2, "enter_password": 5, "enter_phone": 2,
+    "enter_recaptcha": 1, "enter_text": 5, "enter_username": 2,
+    "generic_urt": 3, "in_app_notification": 1,
+    "interest_picker": 3, "js_instrumentation": 1,
+    "menu_dialog": 1, "notifications_permission_prompt": 2,
+    "open_account": 2, "open_link": 1, "phone_verification": 4,
+    "privacy_options": 1, "security_key": 3, "select_avatar": 4,
+    "select_banner": 2, "topic_selector": 2, "unified_card": 1,
+    "upload_media": 1, "user_recommendations_list": 4,
+    "user_recommendations_urt": 1, "username_suggestions": 1,
+    "web_modal": 1, "welcome": 1,
+}
+
+# Subtasks that mean X is asking the user to prove who they are instead
+# of letting the login through.
+CHALLENGE_SUBTASKS = {
+    "LoginTwoFactorAuthChallenge",  # 2FA code
+    "LoginAcid",                    # email verification code
+    "LoginEnterPhone",              # phone verification
+    "LoginEnterDate",               # date of birth check
+    "LoginSecurityKey",             # security key
+    "LoginEnterRecaptcha",          # captcha
+}
+
+
+def parse_account_line(line):
+    """Parse one pasted login line into (username, password).
+
+    Accepts 'username:password' or 'username password' (first ':' or first
+    whitespace is the separator, so ':' and spaces inside the password are
+    kept). Returns ("", "") for a blank or unparsable line. The password
+    is returned only so the caller can use it for this one login — callers
+    must never log, return or store it.
+    """
+    if line is None:
+        return ("", "")
+    text = str(line).strip()
+    if not text:
+        return ("", "")
+    sep = -1
+    for i, ch in enumerate(text):
+        if ch == ":" or ch.isspace():
+            sep = i
+            break
+    if sep == -1:
+        return (text.lstrip("@"), "")
+    username = text[:sep].strip().lstrip("@")
+    # The rest is the password. Strip any extra separators around it, so
+    # "user : pass" and "user: pass" both mean password "pass", while
+    # ':' and spaces inside the password itself are kept.
+    password = text[sep + 1:].strip().lstrip(":").strip()
+    return (username, password)
+
+
+def _login_headers(guest_token=None, csrf=None):
+    headers = {
+        "Authorization": "Bearer " + X_WEB_BEARER,
+        "User-Agent": LOGIN_UA,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": "https://x.com/i/flow/login",
+        "Origin": "https://x.com",
+        "x-twitter-client-language": "en",
+    }
+    if guest_token:
+        headers["x-guest-token"] = guest_token
+    if csrf:
+        headers["x-csrf-token"] = csrf
+    return headers
+
+
+def _get_guest_token(session):
+    """Activate a guest token for the login flow. Returns the token or None."""
+    try:
+        r = session.post(
+            GUEST_ACTIVATE_URL,
+            headers=_login_headers(),
+            timeout=15,
+        )
+        if r.status_code == 429:
+            return "RATE_LIMITED"
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        token = data.get("guest_token") if isinstance(data, dict) else None
+        return token or None
+    except Exception:
+        return None
+
+
+def _onboarding_task(session, guest_token, flow_token, subtask_inputs):
+    """One step of the login flow. Returns (status_code, parsed_json_or_None)."""
+    payload = {
+        "flow_name": "login",
+        "input_flow_data": {
+            "flow_context": {
+                "debug_overrides": {},
+                "start_location": {"location": "manual_link"},
+            },
+            "subtask_versions": LOGIN_SUBTASK_VERSIONS,
+            "subtask_inputs": subtask_inputs,
+        },
+    }
+    if flow_token:
+        payload["flow_token"] = flow_token
+    csrf = session.cookies.get("ct0")
+    try:
+        r = session.post(
+            ONBOARDING_URL,
+            headers=_login_headers(guest_token, csrf),
+            json=payload,
+            timeout=15,
+        )
+        if r.status_code == 429:
+            return (429, None)
+        try:
+            return (r.status_code, r.json())
+        except Exception:
+            return (r.status_code, None)
+    except Exception:
+        return (0, None)
+
+
+def _subtask_ids(data):
+    ids = []
+    if not isinstance(data, dict):
+        return ids
+    for sub in data.get("subtasks") or []:
+        if isinstance(sub, dict) and sub.get("subtask_id"):
+            ids.append(sub["subtask_id"])
+    return ids
+
+
+def _error_texts(data):
+    """Every error/message string X put in a flow response, lowercased."""
+    texts = []
+    if not isinstance(data, dict):
+        return texts
+    for err in data.get("errors") or []:
+        if isinstance(err, dict) and err.get("message"):
+            texts.append(str(err["message"]).lower())
+    for sub in data.get("subtasks") or []:
+        if not isinstance(sub, dict):
+            continue
+        for key in ("error", "message"):
+            val = sub.get(key)
+            if isinstance(val, str) and val:
+                texts.append(val.lower())
+        # error text can sit inside enter_password / enter_text payloads
+        for part in ("enter_password", "enter_text"):
+            inner = sub.get(part)
+            if isinstance(inner, dict):
+                for v in inner.values():
+                    if isinstance(v, str) and v:
+                        texts.append(v.lower())
+    return texts
+
+
+def classify_login_response(data, cookies=None):
+    """Map one onboarding task.json response to a login status.
+
+    `cookies` is the session's cookie jar after the call (a login that
+    succeeded sets an auth_token cookie). Returns (status, detail) with a
+    fixed generic detail — never anything from the request.
+    """
+    # Definitive success: X set a logged-in session cookie, or the flow
+    # reached its success subtask.
+    if cookies is not None:
+        try:
+            if cookies.get("auth_token"):
+                return ("LIVE", "Login succeeded")
+        except Exception:
+            pass
+    ids = _subtask_ids(data)
+    if "LoginSuccess" in ids:
+        return ("LIVE", "Login succeeded")
+    if "check_logged_in_account" in ids and not data:
+        return ("LIVE", "Login succeeded")
+
+    texts = _error_texts(data)
+    blob = " ".join(texts)
+    if "suspend" in blob:
+        return ("SUSPENDED", "Account suspended")
+    if "could not find" in blob or "couldn't find" in blob or "couldnt find" in blob:
+        return ("NOT_FOUND", "Account not found")
+    if "wrong password" in blob or "incorrect password" in blob or "password you entered" in blob:
+        return ("WRONG_PASSWORD", "Wrong password")
+    if any(s in ids for s in CHALLENGE_SUBTASKS):
+        return ("LOCKED", "Verification required")
+    if any(w in blob for w in ("verification code", "two-factor", "two factor",
+                               "confirm your identity", "verify your identity",
+                               "unusual login", "locked", "verify it's you",
+                               "enter the code", "security code")):
+        return ("LOCKED", "Verification required")
+    if "rate limit" in blob or "too many" in blob:
+        return ("UNKNOWN", "Rate limited")
+    # Back at the identifier step with no usable next step, or an empty /
+    # unreadable response: the flow did not get anywhere.
+    return ("UNKNOWN", "Unexpected response")
+
+
+def check_login_one(username, password):
+    """Log into one X account and report what happened.
+
+    The password is used only inside this call and is never logged,
+    returned or stored.
+    """
+    username = (username or "").strip().lstrip("@")
+    if not username or not password:
+        return {"username": username, "status": "ERROR", "detail": "Missing username or password"}
+    session = requests.Session()
+    guest = _get_guest_token(session)
+    if guest == "RATE_LIMITED":
+        return {"username": username, "status": "UNKNOWN", "detail": "Rate limited"}
+    if not guest:
+        return {"username": username, "status": "UNKNOWN", "detail": "Could not start login"}
+
+    # Step 1: enter the identifier (username).
+    code, data = _onboarding_task(session, guest, None, [{
+        "subtask_id": "LoginEnterUserIdentifierSSO",
+        "settings": {
+            "enable_signup_sso": True,
+            "enable_signin_sso": True,
+            "enable_account_duplication_sso": True,
+        },
+        "enter_text": {
+            "hint_text": None,
+            "link": "forgot_password",
+            "text": username,
+        },
+    }])
+    if code == 0:
+        return {"username": username, "status": "ERROR", "detail": "Network error"}
+    if code == 429:
+        return {"username": username, "status": "UNKNOWN", "detail": "Rate limited"}
+    if code == 403:
+        # X's front door (Cloudflare bot check) refused the login flow from
+        # this network. The same request from the phone's mobile connection
+        # may go through; from a datacenter IP it is blocked.
+        return {"username": username, "status": "UNKNOWN", "detail": "Blocked by X"}
+    if data is None:
+        return {"username": username, "status": "UNKNOWN", "detail": "Unexpected response"}
+    # A dead end at the identifier step (suspended / not found) is already
+    # a final answer — no password step follows.
+    status, detail = classify_login_response(data, session.cookies)
+    if status in ("SUSPENDED", "NOT_FOUND", "LOCKED", "LIVE"):
+        return {"username": username, "status": status, "detail": detail}
+    ids = _subtask_ids(data)
+    if "LoginEnterPassword" not in ids:
+        # No password prompt: whatever X said, it is not a wrong-password
+        # case — report the classification (usually UNKNOWN).
+        return {"username": username, "status": status, "detail": detail}
+    flow_token = data.get("flow_token")
+
+    # Step 2: enter the password.
+    code, data = _onboarding_task(session, guest, flow_token, [{
+        "subtask_id": "LoginEnterPassword",
+        "enter_password": {"password": password},
+    }])
+    if code == 0:
+        return {"username": username, "status": "ERROR", "detail": "Network error"}
+    if code == 429:
+        return {"username": username, "status": "UNKNOWN", "detail": "Rate limited"}
+    if code == 403:
+        return {"username": username, "status": "UNKNOWN", "detail": "Blocked by X"}
+    if data is None:
+        return {"username": username, "status": "UNKNOWN", "detail": "Unexpected response"}
+    status, detail = classify_login_response(data, session.cookies)
+    return {"username": username, "status": status, "detail": detail}
+
+
+def check_login_batch(accounts):
+    """Check a list of accounts SEQUENTIALLY, ~2s apart.
+
+    Never parallel: many logins at once from one IP get accounts locked.
+    Each item is {"username": ..., "password": ...} (a plain
+    "username:password" string is also accepted). Passwords are used only
+    inside check_login_one and never appear in the results.
+    """
+    results = []
+    for item in accounts:
+        if isinstance(item, dict):
+            username = item.get("username") or ""
+            password = item.get("password") or ""
+        else:
+            username, password = parse_account_line(item)
+        results.append(check_login_one(username, password))
+        time.sleep(2)
+    return results
+
+
+def login_summary(results):
+    keys = ["LIVE", "SUSPENDED", "NOT_FOUND", "WRONG_PASSWORD", "LOCKED", "UNKNOWN", "ERROR"]
+    return {k: sum(1 for r in results if r["status"] == k) for k in keys}
+
 # ---------- API routes (ei gulo ke frontend call kore) ----------
 @app.route("/", methods=["GET", "OPTIONS"])
 def home():
-    return jsonify({"ok": True, "service": "X Checker Backend", "endpoints": ["/check?username=<name>", "/check-batch (POST)"]})
+    return jsonify({"ok": True, "service": "X Checker Backend", "endpoints": ["/check?username=<name>", "/check-batch (POST)", "/check-login (POST)", "/check-login-batch (POST)"]})
 
 @app.route("/check", methods=["GET", "OPTIONS"])
 def check_single():
@@ -164,6 +495,29 @@ def check_batch():
         time.sleep(random.uniform(delay, delay + 0.5))
     summary = {k: sum(1 for r in results if r["status"] == k) for k in ["LIVE", "SUSPENDED", "NOT_FOUND", "UNKNOWN", "ERROR"]}
     return jsonify({"results": results, "summary": summary, "total": len(results)})
+
+# ---------- Login check routes ----------
+# Passwords are accepted only in the request body, used only inside
+# check_login_one, and never appear in any response, log or file.
+@app.route("/check-login", methods=["POST", "OPTIONS"])
+def check_login_single():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username") or "").strip().lstrip("@")
+    password = data.get("password") or ""
+    if not username or not password:
+        return jsonify({"error": "username and password required, send {\"username\": \"...\", \"password\": \"...\"}"}), 400
+    return jsonify(check_login_one(username, password))
+
+@app.route("/check-login-batch", methods=["POST", "OPTIONS"])
+def check_login_batch_route():
+    data = request.get_json(silent=True) or {}
+    accounts = data.get("accounts") or []
+    if not accounts:
+        return jsonify({"error": "accounts list missing, send {\"accounts\": [{\"username\": \"...\", \"password\": \"...\"}]}"}), 400
+    if len(accounts) > 200:
+        return jsonify({"error": "at most 200 accounts per batch"}), 400
+    results = check_login_batch(accounts)
+    return jsonify({"results": results, "summary": login_summary(results), "total": len(results)})
 
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
