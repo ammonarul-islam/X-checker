@@ -171,6 +171,8 @@
   .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 7px}
   .b-LIVE{color:var(--live);background:var(--live-bg)} .b-SUSPENDED{color:var(--susp);background:var(--susp-bg)} .b-NOT_FOUND{color:var(--nf);background:var(--nf-bg)} .b-UNKNOWN{color:var(--unk);background:var(--unk-bg)} .b-ERROR{color:var(--err);background:var(--err-bg)}
   .b-WRONG_PASSWORD{color:var(--err);background:var(--err-bg)} .b-LOCKED{color:var(--err);background:var(--err-bg)}
+  .badge-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+  .item .reason{color:var(--faint);font-size:12.5px;line-height:1.4}
   .mode-switch{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
   .mode-btn{flex:1;min-width:140px}
   .mode-btn.active{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
@@ -967,6 +969,15 @@
   // ---- Login check (POST /check-login, one account at a time) ----
   // The password travels only in this request body to the user's own
   // backend. It is never rendered, logged, stored or exported anywhere.
+  // The backend's `detail` field is a fixed generic reason string — only
+  // these exact strings may ever travel with a result and be shown under
+  // the status badge. Anything else the response carries is dropped here,
+  // so no password, 2FA key or free text can ever reach that line.
+  var LOGIN_DETAILS = ["Blocked by X", "Rate limited", "Unexpected response", "Network error", "Verification required", "Wrong 2FA code", "Invalid 2FA key", "Could not start login", "Missing username or password", "Login succeeded"];
+  function cleanDetail(v){
+    if(typeof v !== "string") return "";
+    return LOGIN_DETAILS.indexOf(v) > -1 ? v : "";
+  }
   function loginCheckAt(base, username, password, totp){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, 30000);
@@ -985,31 +996,39 @@
           var data = JSON.parse(text);
           var raw = data.status || data.result || data.state || "";
           if(!raw && typeof data === "string") raw = data;
-          return normalizeStatus(raw);
+          return { status: normalizeStatus(raw), detail: cleanDetail(data.detail) };
         } catch(e){
-          return normalizeStatus(text);
+          return { status: normalizeStatus(text), detail: "" };
         }
       });
     }).finally(function(){ clearTimeout(t); });
   }
   function checkViaLogin(username, password, totp){
-    // Same base discovery as the public check: the base that answered last
-    // time first, then every known port/spelling before giving up.
+    // Credentials NEVER leave this device: a login check only ever talks
+    // to the loopback bases — the user's own backend in Termux on this
+    // phone. The public tunnel base in BACKEND_BASES is for public checks
+    // only; a password or 2FA key is never sent through it, even when the
+    // loopback bases fail and even if the tunnel was the base that
+    // answered last (e.g. after a public check or the status probe).
+    var LOGIN_BASES = BACKEND_BASES.filter(function(b){
+      return b.indexOf("http://127.0.0.1") === 0 || b.indexOf("http://localhost") === 0;
+    });
     var tried = {};
     function tryBase(base){
       tried[base] = 1;
-      return loginCheckAt(base, username, password, totp).then(function(status){
+      return loginCheckAt(base, username, password, totp).then(function(res){
         backendBase = base;
         setBackendStatus("ok");
-        return status;
+        return res;
       });
     }
-    var first = backendBase ? tryBase(backendBase) : Promise.reject(new Error("no known base"));
+    var firstBase = (backendBase && LOGIN_BASES.indexOf(backendBase) > -1) ? backendBase : null;
+    var first = firstBase ? tryBase(firstBase) : Promise.reject(new Error("no known base"));
     return first.catch(function(){
-      var rest = BACKEND_BASES.filter(function(b){ return !tried[b]; });
+      var rest = LOGIN_BASES.filter(function(b){ return !tried[b]; });
       var p = Promise.reject(new Error("start"));
       rest.forEach(function(base){ p = p.catch(function(){ return tryBase(base); }); });
-      return p.catch(function(){ setBackendStatus("bad"); return "ERROR"; });
+      return p.catch(function(){ setBackendStatus("bad"); return { status: "ERROR", detail: "" }; });
     });
   }
 
@@ -1157,7 +1176,19 @@
       var link = document.createElement("a"); link.href = "https://x.com/" + encodeURIComponent(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = "View on X ↗";
       div.appendChild(num); div.appendChild(who);
       var rowNos = rowNosForUser(r.username);
-      div.appendChild(badge);
+      var badgeWrap = document.createElement("div"); badgeWrap.className = "badge-wrap";
+      badgeWrap.appendChild(badge);
+      // Login check only: for UNKNOWN, ERROR and LOCKED, the backend's
+      // generic reason goes under the badge in small muted text. r.detail
+      // was whitelisted against the backend's fixed reason strings when it
+      // arrived, and it is set as textContent — plain text, never HTML —
+      // so nothing else (and never a password or 2FA key) can appear here.
+      // Public-check rows never carry a detail, so they never show this.
+      if(r.login && r.detail && (r.status === "UNKNOWN" || r.status === "ERROR" || r.status === "LOCKED")){
+        var reason = document.createElement("div"); reason.className = "reason"; reason.textContent = r.detail;
+        badgeWrap.appendChild(reason);
+      }
+      div.appendChild(badgeWrap);
       if(isRetryable(r.status)){
         var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
         rb.disabled = running;
@@ -1291,7 +1322,11 @@
       $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
       if(useBackend && backendFailed === names.length && names.length){
         setBackendStatus("bad");
-        showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
+        if(loginMode){
+          showNotice("error", "No login check could reach the backend, so everything came back ERROR. Login checks only ever talk to the backend on this phone (port 5000 or port 1000) — passwords are never sent through the public tunnel — and nothing answered. Make sure python backend.py is running in Termux on this phone (keep the Termux window open), then tap Recheck above and press Start Check again.");
+        } else {
+          showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
+        }
       } else if(!stopFlag && counts.LIVE > 0){
         showNotice("ok finished-note", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED usernames stay on this page only \u2014 they are not in any Excel file.");
       } else if(!loginMode && modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
@@ -1307,7 +1342,11 @@
       var u = names[i];
       $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
       var fn = loginMode ? function(x){ return checkViaLogin(x, pwByKey[x.toLowerCase()], totpByKey[x.toLowerCase()]); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
-      return fn(u).then(function(status){
+      return fn(u).then(function(res){
+        // Public checks resolve to a plain status string; login checks
+        // resolve to {status, detail} so the backend's reason travels with
+        // the result (already whitelisted by cleanDetail at the fetch).
+        var status = loginMode ? (res && res.status ? res.status : "ERROR") : res;
         if(status === "ERROR" && useBackend) backendFailed++;
         // seq is fixed forever at this moment: it is the number shown on the
         // page and the position this username keeps through filters, searches,
@@ -1317,6 +1356,7 @@
         var entry = { username: u, status: status, seq: i + 1 };
         if(loginMode){
           entry.login = true;
+          entry.detail = cleanDetail(res && res.detail); // generic reason only — never a password or 2FA key
           entry.password = pwByKey[u.toLowerCase()]; // in memory for retry only — never shown, never exported
           if(totpByKey[u.toLowerCase()]) entry.totp = totpByKey[u.toLowerCase()]; // same rule as the password
         }
@@ -1385,10 +1425,13 @@
       var keepNo = results[idx].seq || (idx + 1);
       var keepRows = rowNosForUser(u);
       $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
-      var fn = results[idx].login ? function(x){ return checkViaLogin(x, results[idx].password, results[idx].totp); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
-      return fn(u).then(function(status){
+      var isLogin = !!results[idx].login;
+      var fn = isLogin ? function(x){ return checkViaLogin(x, results[idx].password, results[idx].totp); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
+      return fn(u).then(function(res){
+        var status = isLogin ? (res && res.status ? res.status : "ERROR") : res;
         if(results[idx].status !== status) changed++;
         results[idx].status = status; // in place — same index, same seq, same file row
+        if(isLogin) results[idx].detail = cleanDetail(res && res.detail); // reason updates in place too
         recomputeCounts();
         done++;
         var pct = Math.round(done / total * 100);

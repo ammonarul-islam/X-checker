@@ -175,6 +175,24 @@ X_WEB_BEARER = "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Z
 GUEST_ACTIVATE_URL = "https://api.x.com/1.1/guest/activate.json"
 ONBOARDING_URL = "https://api.x.com/1.1/onboarding/task.json"
 LOGIN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+LOGIN_FLOW_URL = "https://x.com/i/flow/login"
+
+# Browser-like headers for the first, best-effort visit to the login page
+# (see _seed_login_session). A real browser sends these on a document
+# navigation; sending them makes the visit look like a normal page load
+# rather than an API call.
+LOGIN_SEED_HEADERS = {
+    "User-Agent": LOGIN_UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "sec-ch-ua": '"Google Chrome";v="122", "Chromium";v="122", "Not-A.Brand";v="24"',
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": '"Windows"',
+    "sec-fetch-dest": "document",
+    "sec-fetch-mode": "navigate",
+    "sec-fetch-site": "none",
+    "Upgrade-Insecure-Requests": "1",
+}
 
 # Subtask versions used by the web login flow. These are the versions the
 # web client declares; without them X rejects the flow.
@@ -296,12 +314,37 @@ def _login_headers(guest_token=None, csrf=None):
         "Referer": "https://x.com/i/flow/login",
         "Origin": "https://x.com",
         "x-twitter-client-language": "en",
+        "sec-ch-ua": '"Google Chrome";v="122", "Chromium";v="122", "Not-A.Brand";v="24"',
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"Windows"',
+        "sec-fetch-dest": "empty",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-origin",
     }
     if guest_token:
         headers["x-guest-token"] = guest_token
     if csrf:
         headers["x-csrf-token"] = csrf
     return headers
+
+
+def _seed_login_session(session):
+    """Best-effort visit to the login page before guest activation.
+
+    A real browser loads https://x.com/i/flow/login first, and that visit
+    is what sets the session's ct0 / guest_id cookies — the ct0 cookie is
+    then sent back as the x-csrf-token header on the API calls (see
+    _onboarding_task). Without this visit the jar is empty and the API
+    calls go out without a CSRF token, which X can treat as a bot.
+
+    Best-effort only: any failure (exception, non-200, Cloudflare block)
+    is swallowed and the login continues to guest activation as before.
+    The response body and cookies are never logged or returned.
+    """
+    try:
+        session.get(LOGIN_FLOW_URL, headers=LOGIN_SEED_HEADERS, timeout=15)
+    except Exception:
+        pass
 
 
 def _get_guest_token(session):
@@ -446,6 +489,9 @@ def check_login_one(username, password, totp=""):
     if not username or not password:
         return {"username": username, "status": "ERROR", "detail": "Missing username or password"}
     session = requests.Session()
+    # Best-effort: let the session jar pick up real ct0 / guest_id cookies
+    # from the login page first. A failure here never aborts the login.
+    _seed_login_session(session)
     guest = _get_guest_token(session)
     if guest == "RATE_LIMITED":
         return {"username": username, "status": "UNKNOWN", "detail": "Rate limited"}
