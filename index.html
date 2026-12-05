@@ -409,6 +409,10 @@
   // lowercase username. In memory only — never displayed, never written to
   // localStorage, never included in any download.
   var loginPasswords = {};
+  // Login mode only: 2FA (TOTP) keys from column C of an uploaded file,
+  // keyed by lowercase username. Same hard rules as passwords — in memory
+  // only, never displayed, never saved, never exported.
+  var loginTotp = {};
 
   // ---- Dark / light toggle ----
   // The head script has already set data-theme on <html> from the saved
@@ -471,6 +475,12 @@
     });
     return out;
   }
+  function looksLikeTotp(v){
+    // A TOTP secret is base32: only letters A–Z and digits 2–7, at least
+    // 16 characters once spaces are removed (case-insensitive).
+    var t = String(v === null || v === undefined ? "" : v).replace(/\s+/g, "").toUpperCase();
+    return t.length >= 16 && /^[A-Z2-7]+$/.test(t) ? t : "";
+  }
   function parseLoginLine(line){
     var s = String(line === null || line === undefined ? "" : line).trim();
     if(!s) return null;
@@ -482,17 +492,37 @@
     if(ci > -1 && wi > -1) idx = Math.min(ci, wi);
     else if(ci > -1) idx = ci;
     else idx = wi;
-    var u, p = "";
+    var u, p = "", totp = "";
     if(idx === -1){ u = s; }
-    else { u = s.slice(0, idx); p = s.slice(idx + 1).trim().replace(/^:+/, "").trim(); }
+    else {
+      u = s.slice(0, idx);
+      var rest = s.slice(idx + 1).trim().replace(/^:+/, "").trim();
+      // The remainder is "password" or "password<sep>2FA key": if it
+      // contains ":", the LAST ":" segment is the 2FA key when it looks
+      // like a TOTP secret; otherwise the last space-separated token is,
+      // under the same test. Anything else stays part of the password.
+      if(rest.indexOf(":") > -1){
+        var li = rest.lastIndexOf(":");
+        var cand = looksLikeTotp(rest.slice(li + 1));
+        if(cand){ totp = cand; p = rest.slice(0, li).trim(); }
+        else p = rest;
+      } else {
+        var m = rest.match(/^(.*\S)\s+(\S+)$/);
+        var cand2 = m ? looksLikeTotp(m[2]) : "";
+        if(cand2){ totp = cand2; p = m[1]; }
+        else p = rest;
+      }
+    }
     u = u.trim().replace(/^@+/, "").replace(/\s+/g, "");
     if(!u) return null;
-    return { username: u, password: p };
+    return { username: u, password: p, totp: totp };
   }
   function parseLoginAccounts(){
-    // One account per line: "username:password" or "username password".
+    // One account per line: "username:password" or "username password",
+    // with an optional 2FA key as the last segment ("username:password:2fa").
     // A line with no password falls back to the password uploaded in
-    // column B of the file (loginPasswords, memory only).
+    // column B of the file (loginPasswords, memory only), and a line with
+    // no 2FA key falls back to column C the same way (loginTotp).
     var seen = {}, out = [];
     ta.value.split(/\r?\n/).forEach(function(line){
       var a = parseLoginLine(line);
@@ -501,6 +531,7 @@
       if(seen[key]) return;
       seen[key] = 1;
       if(!a.password && loginPasswords[key]) a.password = loginPasswords[key];
+      if(!a.totp && loginTotp[key]) a.totp = loginTotp[key];
       out.push(a);
     });
     return out;
@@ -525,6 +556,8 @@
     if(checkMode === "login"){
       var b = String(row[1] === null || row[1] === undefined ? "" : row[1]).trim().toLowerCase();
       if(b === "password") return true;
+      var c = String(row[2] === null || row[2] === undefined ? "" : row[2]).trim().toLowerCase();
+      if(c === "2fa" || c === "2fa key" || c === "totp") return true;
     }
     return false;
   }
@@ -549,6 +582,7 @@
   function applyImportedRows(allRows, fileName){
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = fileName || "";
     loginPasswords = {};
+    loginTotp = {};
     var loginModeFile = (checkMode === "login");
     var start = 0;
     if(allRows.length && isHeaderRow(allRows[0])){
@@ -571,6 +605,10 @@
         // can ever reach the page, a notice, or a download.
         var pwCell = row[1] === null || row[1] === undefined ? "" : String(row[1]);
         if(pwCell && !loginPasswords[key]) loginPasswords[key] = pwCell;
+        // Column C is the 2FA (TOTP) key — it goes ONLY into the in-memory
+        // totp map, under exactly the same rules as the password.
+        var totpCell = row[2] === null || row[2] === undefined ? "" : String(row[2]);
+        if(totpCell && !loginTotp[key]) loginTotp[key] = totpCell;
         importedRowsAll.push({ key: key, row: [row[0]], rowNo: i + 1 });
       } else {
         importedRowsAll.push({ key: key, row: row.slice(), rowNo: i + 1 }); // every row kept, duplicates included
@@ -591,7 +629,7 @@
     $("fileName").textContent = fileName;
     if(loginModeFile){
       $("fileMeta").textContent = names.length + " accounts found" + (emptySkipped ? " · " + emptySkipped + " empty rows skipped" : "") + ".";
-      $("fileCols").textContent = "Column A: username · Column B: password (never saved or exported)";
+      $("fileCols").textContent = "Column A: username · Column B: password · Column C: 2FA key (never saved or exported)";
     } else {
       $("fileMeta").textContent = names.length + " usernames found in column A · " + importedRowsAll.length + " rows kept with all their details" +
         (dupRows ? " · " + dupRows + " extra row" + (dupRows === 1 ? "" : "s") + " for usernames that appear more than once (kept for the download, checked once)" : "") +
@@ -601,7 +639,7 @@
     }
     $("fileInfo").classList.add("show");
     if(loginModeFile){
-      showNotice("ok", "File loaded: " + names.length + " accounts are ready. The passwords from column B are kept only in this page\u2019s memory for the login check \u2014 they are never shown on this page, never saved, and never included in any download. Press Start Check.");
+      showNotice("ok", "File loaded: " + names.length + " accounts are ready. The passwords from column B and the 2FA keys from column C are kept only in this page\u2019s memory for the login check \u2014 they are never shown on this page, never saved, and never included in any download. Press Start Check.");
     } else {
       showNotice("ok", "File loaded: " + names.length + " usernames from column A are ready, and every row and column from " + (fileName || "the file") + " is kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details, and SUSPENDED usernames are never put into an Excel file.");
     }
@@ -609,6 +647,7 @@
   function clearImported(clearList){
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = "";
     loginPasswords = {};
+    loginTotp = {};
     var fi = $("excelFile"); if(fi) fi.value = "";
     $("fileInfo").classList.remove("show");
     $("fileName").textContent = ""; $("fileMeta").textContent = ""; $("fileCols").textContent = "";
@@ -806,8 +845,8 @@
     if(pub) pub.classList.toggle("active", m === "public");
     if(log) log.classList.toggle("active", m === "login");
     if(m === "login"){
-      ta.setAttribute("placeholder", "Siamqllk:password123\nSamiz0ep:another password\nMisuraui secret789");
-      $("uploadHint").innerHTML = "Column A is the <strong>username</strong> and column B is the <strong>password</strong>. Every account is checked by logging in with its own password \u2014 a successful login means LIVE. Passwords stay in this page\u2019s memory only: they are never shown, never saved, and never put in any download.";
+      ta.setAttribute("placeholder", "Siamqllk:password123:JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP\nSamiz0ep:another password\nMisuraui secret789");
+      $("uploadHint").innerHTML = "Column A is the <strong>username</strong>, column B is the <strong>password</strong> and column C is the <strong>2FA key</strong>. Every account is checked by logging in with its own password \u2014 if X asks for a two-factor code, the backend makes it from the 2FA key. A successful login means LIVE. Passwords and 2FA keys stay in this page\u2019s memory only: they are never shown, never saved, and never put in any download.";
     } else {
       ta.setAttribute("placeholder", publicPlaceholder);
       if($("uploadHint")) $("uploadHint").innerHTML = publicUploadHint;
@@ -858,13 +897,17 @@
   // ---- Login check (POST /check-login, one account at a time) ----
   // The password travels only in this request body to the user's own
   // backend. It is never rendered, logged, stored or exported anywhere.
-  function loginCheckAt(base, username, password){
+  function loginCheckAt(base, username, password, totp){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, 30000);
+    // "totp" is included only when the account has a 2FA key — the backend
+    // turns it into the current 6-digit code when X asks for one.
+    var payload = { username: username, password: password };
+    if(totp) payload.totp = totp;
     return fetch(base + "/check-login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: username, password: password }),
+      body: JSON.stringify(payload),
       signal: ctrl.signal
     }).then(function(res){
       return res.text().then(function(text){
@@ -879,13 +922,13 @@
       });
     }).finally(function(){ clearTimeout(t); });
   }
-  function checkViaLogin(username, password){
+  function checkViaLogin(username, password, totp){
     // Same base discovery as the public check: the base that answered last
     // time first, then every known port/spelling before giving up.
     var tried = {};
     function tryBase(base){
       tried[base] = 1;
-      return loginCheckAt(base, username, password).then(function(status){
+      return loginCheckAt(base, username, password, totp).then(function(status){
         backendBase = base;
         setBackendStatus("ok");
         return status;
@@ -1135,12 +1178,16 @@
 
   startBtn.addEventListener("click", function(){
     var loginMode = (checkMode === "login");
-    var names = [], pwByKey = {}, skippedNoPw = [];
+    var names = [], pwByKey = {}, totpByKey = {}, skippedNoPw = [];
     if(loginMode){
       var accounts = parseLoginAccounts();
       if(!accounts.length){ showNotice("warn", "Enter at least one account first — one per line, as username:password."); ta.focus(); return; }
       accounts.forEach(function(a){
-        if(a.password){ names.push(a.username); pwByKey[a.username.toLowerCase()] = a.password; }
+        if(a.password){
+          names.push(a.username);
+          pwByKey[a.username.toLowerCase()] = a.password;
+          if(a.totp) totpByKey[a.username.toLowerCase()] = a.totp;
+        }
         else skippedNoPw.push(a.username);
       });
       if(!names.length){
@@ -1189,7 +1236,7 @@
       var i = nextIndex++;
       var u = names[i];
       $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
-      var fn = loginMode ? function(x){ return checkViaLogin(x, pwByKey[x.toLowerCase()]); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
+      var fn = loginMode ? function(x){ return checkViaLogin(x, pwByKey[x.toLowerCase()], totpByKey[x.toLowerCase()]); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
       return fn(u).then(function(status){
         if(status === "ERROR" && useBackend) backendFailed++;
         // seq is fixed forever at this moment: it is the number shown on the
@@ -1198,7 +1245,11 @@
         // can finish first, so results are kept sorted by seq — a result
         // that finishes early is inserted in its original numbered place.
         var entry = { username: u, status: status, seq: i + 1 };
-        if(loginMode){ entry.login = true; entry.password = pwByKey[u.toLowerCase()]; } // in memory for retry only — never shown, never exported
+        if(loginMode){
+          entry.login = true;
+          entry.password = pwByKey[u.toLowerCase()]; // in memory for retry only — never shown, never exported
+          if(totpByKey[u.toLowerCase()]) entry.totp = totpByKey[u.toLowerCase()]; // same rule as the password
+        }
         results.push(entry);
         results.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
         bumpCount(status);
@@ -1264,7 +1315,7 @@
       var keepNo = results[idx].seq || (idx + 1);
       var keepRows = rowNosForUser(u);
       $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
-      var fn = results[idx].login ? function(x){ return checkViaLogin(x, results[idx].password); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
+      var fn = results[idx].login ? function(x){ return checkViaLogin(x, results[idx].password, results[idx].totp); } : (modeSel.value === "backend" ? checkViaBackend : checkViaBrowser);
       return fn(u).then(function(status){
         if(results[idx].status !== status) changed++;
         results[idx].status = status; // in place — same index, same seq, same file row

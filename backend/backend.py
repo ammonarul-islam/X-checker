@@ -10,6 +10,10 @@
 # carry CORS headers, so the browser blocked the real GET and the
 # frontend showed ERROR for every username. This version answers
 # OPTIONS itself with full CORS headers, so the GET always goes through.
+import base64
+import hashlib
+import hmac
+import struct
 import time
 import random
 import json
@@ -157,6 +161,12 @@ def check_one(username):
 #   UNKNOWN        - rate-limited, blocked, or an unexpected response
 #   ERROR          - network failure
 #
+# 2FA: if X asks for a two-factor code (LoginTwoFactorAuthChallenge) and
+# the account has a TOTP secret (the 2FA key), the backend generates the
+# 6-digit code from that secret and submits it, so 2FA accounts can log
+# in too. The 2FA key follows the same hard rules as a password: it is
+# NEVER logged, NEVER returned in any response and NEVER stored.
+#
 # Logins are processed SEQUENTIALLY with a ~2s gap between accounts
 # (see check_login_batch). Parallel logins from one IP get accounts
 # locked, so the batch endpoint never runs them concurrently.
@@ -199,32 +209,81 @@ CHALLENGE_SUBTASKS = {
 
 
 def parse_account_line(line):
-    """Parse one pasted login line into (username, password).
+    """Parse one pasted login line into (username, password, totp_key).
 
-    Accepts 'username:password' or 'username password' (first ':' or first
-    whitespace is the separator, so ':' and spaces inside the password are
-    kept). Returns ("", "") for a blank or unparsable line. The password
-    is returned only so the caller can use it for this one login — callers
-    must never log, return or store it.
+    Accepts 'username:password', 'username password', and
+    'username:password:2FAKEY' (the 2FA part is optional). Splits on the
+    FIRST ':' or whitespace for the username; the 2FA key, when present,
+    is the LAST ':'-separated (or whitespace-separated) part and must look
+    like a TOTP secret (base32, at least 16 characters) — otherwise the
+    whole remainder is the password, so ':' and spaces inside a password
+    are kept. Returns ("", "", "") for a blank or unparsable line. The
+    password and 2FA key are returned only so the caller can use them for
+    this one login — callers must never log, return or store them.
     """
     if line is None:
-        return ("", "")
+        return ("", "", "")
     text = str(line).strip()
     if not text:
-        return ("", "")
+        return ("", "", "")
     sep = -1
     for i, ch in enumerate(text):
         if ch == ":" or ch.isspace():
             sep = i
             break
     if sep == -1:
-        return (text.lstrip("@"), "")
+        return (text.lstrip("@"), "", "")
     username = text[:sep].strip().lstrip("@")
-    # The rest is the password. Strip any extra separators around it, so
-    # "user : pass" and "user: pass" both mean password "pass", while
-    # ':' and spaces inside the password itself are kept.
-    password = text[sep + 1:].strip().lstrip(":").strip()
-    return (username, password)
+    rest = text[sep + 1:].strip().lstrip(":").strip()
+    if not rest:
+        return (username, "", "")
+    password, totp = _split_password_totp(rest)
+    return (username, password, totp)
+
+
+def _looks_like_totp_secret(s):
+    """True if s looks like a TOTP secret: base32 chars, >= 16 long."""
+    if not s:
+        return False
+    t = "".join(str(s).split()).upper()
+    if len(t) < 16:
+        return False
+    return all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567" for c in t)
+
+
+def _split_password_totp(rest):
+    """Split 'password[:2FAKEY]' into (password, totp_key)."""
+    if ":" in rest:
+        pw, _, last = rest.rpartition(":")
+        if _looks_like_totp_secret(last):
+            return (pw.strip(), "".join(last.split()).upper())
+        return (rest, "")
+    parts = rest.split()
+    if len(parts) > 1 and _looks_like_totp_secret(parts[-1]):
+        return (" ".join(parts[:-1]), "".join(parts[-1].split()).upper())
+    return (rest, "")
+
+
+def generate_totp(secret, when=None, digits=6, period=30):
+    """Generate a TOTP code (RFC 6238, SHA1) from a base32 secret.
+
+    Returns a zero-padded string of `digits` digits, or None if the
+    secret is not valid base32. Standard library only, so no new
+    dependency is needed in Termux. `when` is a Unix timestamp (default:
+    now) — it exists so tests can pin the time.
+    """
+    if not secret:
+        return None
+    try:
+        key = base64.b32decode("".join(str(secret).split()).upper())
+    except Exception:
+        return None
+    counter = int((time.time() if when is None else when) // period)
+    msg = struct.pack(">Q", counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % (10 ** digits)
+    return str(code).zfill(digits)
 
 
 def _login_headers(guest_token=None, csrf=None):
@@ -375,11 +434,13 @@ def classify_login_response(data, cookies=None):
     return ("UNKNOWN", "Unexpected response")
 
 
-def check_login_one(username, password):
+def check_login_one(username, password, totp=""):
     """Log into one X account and report what happened.
 
-    The password is used only inside this call and is never logged,
-    returned or stored.
+    The password and 2FA key are used only inside this call and are never
+    logged, returned or stored. `totp` is the account's TOTP secret (the
+    2FA key): if X asks for a two-factor code and a key was given, the
+    6-digit code is generated from it and submitted.
     """
     username = (username or "").strip().lstrip("@")
     if not username or not password:
@@ -442,6 +503,34 @@ def check_login_one(username, password):
     if data is None:
         return {"username": username, "status": "UNKNOWN", "detail": "Unexpected response"}
     status, detail = classify_login_response(data, session.cookies)
+    if status != "LOCKED" or "LoginTwoFactorAuthChallenge" not in _subtask_ids(data):
+        return {"username": username, "status": status, "detail": detail}
+
+    # Step 3: X wants a two-factor code. Without a 2FA key there is nothing
+    # to submit, so the account stays LOCKED. With a key, generate the
+    # current 6-digit TOTP code and submit it once.
+    if not totp:
+        return {"username": username, "status": "LOCKED", "detail": "Verification required"}
+    code_2fa = generate_totp(totp)
+    if not code_2fa:
+        return {"username": username, "status": "LOCKED", "detail": "Invalid 2FA key"}
+    code, data = _onboarding_task(session, guest, data.get("flow_token"), [{
+        "subtask_id": "LoginTwoFactorAuthChallenge",
+        "enter_text": {"text": code_2fa},
+    }])
+    if code == 0:
+        return {"username": username, "status": "ERROR", "detail": "Network error"}
+    if code == 429:
+        return {"username": username, "status": "UNKNOWN", "detail": "Rate limited"}
+    if code == 403:
+        return {"username": username, "status": "UNKNOWN", "detail": "Blocked by X"}
+    if data is None:
+        return {"username": username, "status": "UNKNOWN", "detail": "Unexpected response"}
+    status, detail = classify_login_response(data, session.cookies)
+    if status == "LOCKED":
+        blob = " ".join(_error_texts(data))
+        if "code" in blob and ("incorrect" in blob or "wrong" in blob or "invalid" in blob):
+            detail = "Wrong 2FA code"
     return {"username": username, "status": status, "detail": detail}
 
 
@@ -449,18 +538,20 @@ def check_login_batch(accounts):
     """Check a list of accounts SEQUENTIALLY, ~2s apart.
 
     Never parallel: many logins at once from one IP get accounts locked.
-    Each item is {"username": ..., "password": ...} (a plain
-    "username:password" string is also accepted). Passwords are used only
-    inside check_login_one and never appear in the results.
+    Each item is {"username": ..., "password": ..., "totp": ...} (a plain
+    "username:password[:2FAKEY]" string is also accepted). Passwords and
+    2FA keys are used only inside check_login_one and never appear in the
+    results.
     """
     results = []
     for item in accounts:
         if isinstance(item, dict):
             username = item.get("username") or ""
             password = item.get("password") or ""
+            totp = item.get("totp") or item.get("2fa") or ""
         else:
-            username, password = parse_account_line(item)
-        results.append(check_login_one(username, password))
+            username, password, totp = parse_account_line(item)
+        results.append(check_login_one(username, password, totp))
         time.sleep(2)
     return results
 
@@ -497,16 +588,17 @@ def check_batch():
     return jsonify({"results": results, "summary": summary, "total": len(results)})
 
 # ---------- Login check routes ----------
-# Passwords are accepted only in the request body, used only inside
-# check_login_one, and never appear in any response, log or file.
+# Passwords and 2FA keys are accepted only in the request body, used only
+# inside check_login_one, and never appear in any response, log or file.
 @app.route("/check-login", methods=["POST", "OPTIONS"])
 def check_login_single():
     data = request.get_json(silent=True) or {}
     username = str(data.get("username") or "").strip().lstrip("@")
     password = data.get("password") or ""
+    totp = data.get("totp") or data.get("2fa") or ""
     if not username or not password:
         return jsonify({"error": "username and password required, send {\"username\": \"...\", \"password\": \"...\"}"}), 400
-    return jsonify(check_login_one(username, password))
+    return jsonify(check_login_one(username, password, totp))
 
 @app.route("/check-login-batch", methods=["POST", "OPTIONS"])
 def check_login_batch_route():
