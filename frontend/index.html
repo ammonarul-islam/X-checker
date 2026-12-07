@@ -248,7 +248,7 @@
       <label for="excelFile">Upload Excel file (.xlsx, .xls or .csv)</label>
       <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
       <p class="drop-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>You can also drag &amp; drop the file anywhere on this box.</p>
-      <p class="hint small">Only the usernames in <strong>column A</strong> will be checked. The other columns in each row will <strong>not</strong> be checked — they are kept as that username&rsquo;s details. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
+      <p class="hint small">Only the usernames (in <strong>column A</strong>, or in the column headed &ldquo;Username&rdquo;) will be checked. Every other column in each row &mdash; <strong>B, C, D and beyond</strong> &mdash; will <strong>not</strong> be checked; all of it is kept as that username&rsquo;s details and comes back in the downloaded file, exactly as in your file. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
       <div class="file-info" id="fileInfo">
         <strong id="fileName"></strong>
         <div class="meta" id="fileMeta"></div>
@@ -360,7 +360,7 @@
     <div class="actions">
       <button class="btn btn-quiet" id="clearResultsBtn" type="button" disabled>Clear results</button>
     </div>
-    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with all of their details. The other Excel contains every checked username <strong>except SUSPENDED</strong> — SUSPENDED usernames are never included in any Excel file from this page; they are only counted and shown in the results above. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
+    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with all of their details. The other Excel contains every checked username <strong>except SUSPENDED</strong> — SUSPENDED usernames are never included in any Excel file from this page; they are only counted and shown in the results above. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
     <p class="hint small" id="copyMsg"></p>
   </section>
 
@@ -440,17 +440,19 @@
   }
   var counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
   // Excel import: full original rows keyed by lowercase username.
-  // Only column A is ever checked; the rest of the row is details for export.
+  // Only the username column (A, or the column headed "Username") is ever
+  // checked; every other column of the row is details kept for export.
   var importedHeaders = null; // array or null
   var importedRowByUser = {}; // lowercase username -> first original row (array), for the on-page details line
   var importedRowsAll = []; // every original row in file order: {key, row} — duplicates kept, nothing dropped
   var importedColCount = 0;
+  var importedUserCol = 0; // index of the username column in the uploaded file
   var importedFileName = "";
 
   function parseUsernames(){
     var seen = {}, out = [];
     ta.value.split(/\r?\n/).forEach(function(line){
-      var u = line.trim().replace(/^@+/, "").replace(/\s+/g, "");
+      var u = cleanUsername(line);
       if(!u) return;
       var key = u.toLowerCase();
       if(seen[key]) return;
@@ -462,15 +464,43 @@
   ta.addEventListener("input", updateCountHint);
   $("clearInput").addEventListener("click", function(){ ta.value=""; updateCountHint(); ta.focus(); });
 
-  // ---- Excel / CSV import (column A only) ----
+  // ---- Excel / CSV import (username column only; all columns kept) ----
   function cleanUsername(v){
     if(v === null || v === undefined) return "";
-    return String(v).trim().replace(/^@+/, "").replace(/\s+/g, "");
+    var s = String(v).trim();
+    // Accept a profile link or @name in the username cell, not just a bare name.
+    s = s.replace(/^https?:\/\/(www\.)?(x\.com|twitter\.com)\//i, "");
+    s = s.replace(/^(www\.)?(x\.com|twitter\.com)\//i, "");
+    s = s.split(/[/?#]/)[0];
+    return s.replace(/^@+/, "").replace(/\s+/g, "");
+  }
+  function headerWord(v){
+    return String(v === null || v === undefined ? "" : v).trim().toLowerCase().replace(/[:#]+$/, "");
+  }
+  var USERNAME_HEADERS = ["username","user name","usernames","handle","x username","x user name","@username","twitter username","account username"];
+  var DETAIL_HEADERS = ["password","pass","email","e-mail","mail","phone","mobile","note","notes","status","name","full name","id","uid","token","cookie","cookies","2fa","recovery","date","created","details","info","link","profile","followers","following","country","proxy","session"];
+  function usernameColInHeader(row){
+    if(!row) return -1;
+    for(var c = 0; c < row.length; c++){
+      if(USERNAME_HEADERS.indexOf(headerWord(row[c])) > -1) return c;
+    }
+    return -1;
   }
   function isHeaderRow(row){
     if(!row || !row.length) return false;
-    var a = String(row[0] === null || row[0] === undefined ? "" : row[0]).trim().toLowerCase();
-    return ["username","user name","usernames","user","handle","x username","x user name","@username","name"].indexOf(a) > -1;
+    var a = headerWord(row[0]);
+    if(USERNAME_HEADERS.concat(["user","name"]).indexOf(a) > -1) return true;
+    // The Username header is in another column (e.g. A = serial number,
+    // B = Username, C = Password…): it is a header row when another cell
+    // also looks like a header, or column A is empty / just a row number.
+    var uc = usernameColInHeader(row);
+    if(uc > 0){
+      if(a === "" || a === "no" || a === "no." || a === "serial" || a === "sl" || /^[#\d\s]+$/.test(a)) return true;
+      for(var c = 0; c < row.length; c++){
+        if(c !== uc && DETAIL_HEADERS.indexOf(headerWord(row[c])) > -1) return true;
+      }
+    }
+    return false;
   }
   function colLetter(i){
     var s = "";
@@ -486,22 +516,24 @@
     var names = [], w = exportWidth();
     for(var c = 0; c < w; c++){
       var h = importedHeaders && importedHeaders[c] !== undefined && importedHeaders[c] !== null ? String(importedHeaders[c]).trim() : "";
-      names.push(h || (c === 0 ? "Username" : "Column " + colLetter(c)));
+      names.push(h || (c === importedUserCol ? "Username" : "Column " + colLetter(c)));
     }
     return names;
   }
   function applyImportedRows(allRows, fileName){
-    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = fileName || "";
+    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = fileName || "";
     var start = 0;
     if(allRows.length && isHeaderRow(allRows[0])){
       importedHeaders = allRows[0].slice();
+      var uc = usernameColInHeader(allRows[0]);
+      if(uc > -1) importedUserCol = uc;
       start = 1;
     }
     var names = [], seen = {}, emptySkipped = 0, dupRows = 0;
     for(var i = start; i < allRows.length; i++){
       var row = allRows[i] || [];
       if(row.length > importedColCount) importedColCount = row.length;
-      var u = cleanUsername(row[0]);
+      var u = cleanUsername(row[importedUserCol]);
       if(!u){ emptySkipped++; continue; }
       var key = u.toLowerCase();
       // rowNo = the exact row number in the uploaded file (header counts as row 1,
@@ -515,22 +547,24 @@
     if(importedHeaders && importedHeaders.length > importedColCount) importedColCount = importedHeaders.length;
     if(!names.length){
       clearImported(false);
-      showNotice("warn", "No usernames were found in column A of that file. Put one username per row in the first column and try again.");
+      showNotice("warn", "No usernames were found in that file. Put one username per row in column A (or in a column headed \u201CUsername\u201D) and try again.");
       return;
     }
     ta.value = names.join("\n");
     updateCountHint();
     $("fileName").textContent = fileName;
-    $("fileMeta").textContent = names.length + " usernames found in column A · " + importedRowsAll.length + " rows kept with all their details" +
+    $("fileMeta").textContent = names.length + " usernames found in column " + colLetter(importedUserCol) + " · " + importedRowsAll.length + " rows kept · " +
+      importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " kept (A" + (importedColCount > 1 ? "\u2013" + colLetter(importedColCount - 1) : "") + ") with all their details" +
       (dupRows ? " · " + dupRows + " extra row" + (dupRows === 1 ? "" : "s") + " for usernames that appear more than once (kept for the download, checked once)" : "") +
       (emptySkipped ? " · " + emptySkipped + " empty rows skipped" : "") +
-      ". Only column A will be checked.";
+      ". Only column " + colLetter(importedUserCol) + " will be checked; every column comes back in the download.";
     $("fileCols").textContent = "Columns kept from your file: " + columnNames().join(" · ");
     $("fileInfo").classList.add("show");
-    showNotice("ok", "File loaded: " + names.length + " usernames from column A are ready, and every row and column from " + (fileName || "the file") + " is kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details, and SUSPENDED usernames are never put into an Excel file.");
+    showNotice("ok", "File loaded: " + names.length + " usernames from column " + colLetter(importedUserCol) + " are ready, and every row and all " + importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " from " + (fileName || "the file") + " are kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details from every column, and SUSPENDED usernames are never put into an Excel file." +
+      (importedColCount <= 1 ? " Note: only one column was found in this file, so there are no B/C/D details to include — if your file has details in other columns, make sure they are on the same sheet as the usernames." : ""));
   }
   function clearImported(clearList){
-    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedFileName = "";
+    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = "";
     var fi = $("excelFile"); if(fi) fi.value = "";
     $("fileInfo").classList.remove("show");
     $("fileName").textContent = ""; $("fileMeta").textContent = ""; $("fileCols").textContent = "";
@@ -538,6 +572,15 @@
   }
   function parseCsvText(text){
     // Small fallback CSV parser (used only if the SheetJS library failed to load).
+    // The separator is detected from the first line, so a tab-, semicolon- or
+    // pipe-separated file still splits into its real columns (A, B, C, D…)
+    // instead of collapsing each row into one cell and losing the details.
+    var firstLine = String(text || "").split(/\r?\n/)[0] || "";
+    var delim = ",", bestCount = -1;
+    [",", "\t", ";", "|"].forEach(function(d){
+      var n = firstLine.split(d).length - 1;
+      if(n > bestCount){ bestCount = n; delim = d; }
+    });
     var rows = [], row = [], cur = "", inQ = false;
     for(var i = 0; i < text.length; i++){
       var c = text[i];
@@ -545,7 +588,7 @@
         if(c === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else inQ = false; }
         else cur += c;
       } else if(c === '"'){ inQ = true; }
-      else if(c === ","){ row.push(cur); cur = ""; }
+      else if(c === delim){ row.push(cur); cur = ""; }
       else if(c === "\n"){ row.push(cur); rows.push(row); row = []; cur = ""; }
       else if(c !== "\r"){ cur += c; }
     }
@@ -596,6 +639,32 @@
     }
     readExcelFile(file, input);
   });
+  function expandSheetRange(ws){
+    // Some Excel files declare a sheet range covering only column A
+    // (e.g. dimension "A1:A100") even though columns B, C, D… hold the
+    // details. Excel ignores that and shows everything, but SheetJS
+    // trusts the declared range — so B/C/D were silently dropped on
+    // upload and the download came back with usernames only. Recompute
+    // the range from the cells that actually hold values, always
+    // starting at A1 so column letters and row numbers match the file.
+    try {
+      var maxRow = -1, maxCol = -1;
+      Object.keys(ws).forEach(function(k){
+        if(k.charAt(0) === "!") return;
+        var m = /^([A-Z]+)([0-9]+)$/.exec(k);
+        if(!m) return;
+        var cell = ws[k];
+        if(!cell || ((cell.v === undefined || cell.v === null || cell.v === "") && !cell.f)) return;
+        var col = 0;
+        for(var i = 0; i < m[1].length; i++) col = col * 26 + (m[1].charCodeAt(i) - 64);
+        col -= 1;
+        var row = parseInt(m[2], 10) - 1;
+        if(col > maxCol) maxCol = col;
+        if(row > maxRow) maxRow = row;
+      });
+      if(maxRow >= 0 && maxCol >= 0) ws["!ref"] = "A1:" + colLetter(maxCol) + (maxRow + 1);
+    } catch(e){ /* keep the sheet's own range */ }
+  }
   function readExcelFile(file, input){
     var reader = new FileReader();
     reader.onerror = function(){ showNotice("error", "That file could not be read. Try a different .xlsx, .xls or .csv file."); };
@@ -610,6 +679,7 @@
           wb.SheetNames.forEach(function(sheetName){
             var ws = wb.Sheets[sheetName];
             if(!ws) return;
+            expandSheetRange(ws); // never let a narrow declared range drop columns B, C, D…
             var sheetRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
             var hasData = sheetRows.some(function(r){ return r && r.some(function(cell){ return String(cell === null || cell === undefined ? "" : cell).trim() !== ""; }); });
             if(!hasData) return;
@@ -626,7 +696,7 @@
         }
         applyImportedRows(rows, file.name);
       } catch(e){
-        showNotice("error", "That file could not be understood as a spreadsheet. Make sure it is a real .xlsx, .xls or .csv file with usernames in column A.");
+        showNotice("error", "That file could not be understood as a spreadsheet. Make sure it is a real .xlsx, .xls or .csv file with usernames in column A (or in a column headed \u201CUsername\u201D).");
       }
     };
     if(window.XLSX) reader.readAsArrayBuffer(file); else reader.readAsText(file);
@@ -830,11 +900,12 @@
   }
 
   function detailsText(username){
-    // The details from the username's own row in the uploaded file (columns B onward).
+    // The details from the username's own row in the uploaded file (every column except the username column).
     var src = importedRowByUser[username.toLowerCase()];
     if(!src) return "";
     var parts = [];
-    for(var c = 1; c < src.length; c++){
+    for(var c = 0; c < src.length; c++){
+      if(c === importedUserCol) continue;
       var v = src[c] === null || src[c] === undefined ? "" : String(src[c]).trim();
       if(!v) continue;
       var h = importedHeaders && importedHeaders[c] !== undefined && importedHeaders[c] !== null ? String(importedHeaders[c]).trim() : "";
@@ -1115,14 +1186,34 @@
     // Numbers in the .txt are the ORIGINAL numbers (seq), not a fresh
     // 1, 2, 3… inside each category — so a username keeps the same number
     // everywhere: page, filters, retries and files.
+    // When a file was uploaded, every line also carries the username's
+    // FULL original row — every column (A, B, C, D…), tab-separated —
+    // so whichever file is downloaded, all the details are in it.
     var order = ["LIVE","SUSPENDED","NOT_FOUND","UNKNOWN","ERROR"];
     var sorted = sortedResults();
     var lines = [];
+    var hasFile = importedRowsAll.length > 0;
     order.forEach(function(cat){
       var inCat = sorted.filter(function(r){ return r.status===cat; });
       lines.push("");
       lines.push("=== " + cat + " (" + inCat.length + ") ===");
-      inCat.forEach(function(r){ lines.push((r.seq || "") + ". " + r.username); });
+      if(hasFile && inCat.length){
+        lines.push("No.\t" + columnNames().join("\t") + "\tStatus\tProfile URL\tOriginal Row");
+      }
+      inCat.forEach(function(r){
+        if(hasFile){
+          var key = r.username.toLowerCase(), wrote = false;
+          importedRowsAll.forEach(function(entry){
+            if(entry.key !== key) return;
+            var cells = [], width = exportWidth();
+            for(var i = 0; i < width; i++) cells.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
+            lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + r.status + "\thttps://x.com/" + r.username + "\t" + entry.rowNo);
+            wrote = true;
+          });
+          if(wrote) return;
+        }
+        lines.push((r.seq || "") + ". " + r.username);
+      });
     });
     return lines.join("\n");
   }
@@ -1176,7 +1267,7 @@
         if(inFile[r.username.toLowerCase()] || !wanted(r.status)) return;
         var row = [];
         for(var j = 0; j < width; j++) row.push("");
-        row[0] = r.username;
+        row[importedUserCol] = r.username;
         row.push(r.seq || ""); row.push(r.status); row.push("https://x.com/" + r.username);
         aoa.push(row);
       });
@@ -1263,18 +1354,18 @@
     var aoa = buildExportAoa(true);
     downloadAoa(aoa, "x_live_results", "LIVE",
       "There are no LIVE usernames to export.",
-      function(name){ return (aoa.length - 1) + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + "." : "."); });
+      function(name){ return (aoa.length - 1) + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " (" + aoa[0].length + " columns: " + aoa[0].join(", ") + ")." : "."); });
   });
   $("fullExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa(false);
     downloadAoa(aoa, "x_check_results_no_suspended", "All except SUSPENDED",
       "There is nothing to export yet — either nothing has been checked, or every result so far is SUSPENDED (SUSPENDED usernames are not included in Excel files).",
-      function(name){ return (aoa.length - 1) + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", plus its status." : ", each with its status.") + (counts.SUSPENDED ? " " + counts.SUSPENDED + " SUSPENDED username" + (counts.SUSPENDED === 1 ? " was" : "s were") + " left out, as SUSPENDED is never included in an Excel file." : ""); });
+      function(name){ return (aoa.length - 1) + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " (" + aoa[0].length + " columns: " + aoa[0].join(", ") + "), plus its status." : ", each with its status.") + (counts.SUSPENDED ? " " + counts.SUSPENDED + " SUSPENDED username" + (counts.SUSPENDED === 1 ? " was" : "s were") + " left out, as SUSPENDED is never included in an Excel file." : ""); });
   });
 
   $("downloadBtn").addEventListener("click", function(){
     triggerDownload(new Blob([buildTxt()], { type: "text/plain;charset=utf-8" }), "x_check_results.txt");
-    $("copyMsg").textContent = "Results saved to x_check_results.txt — check your Downloads if it does not open.";
+    $("copyMsg").textContent = "Results saved to x_check_results.txt" + (importedFileName ? ", with each row's full details from " + importedFileName : "") + " — check your Downloads if it does not open.";
   });
 
   $("copyLiveBtn").addEventListener("click", function(){
