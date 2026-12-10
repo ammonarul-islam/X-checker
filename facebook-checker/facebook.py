@@ -31,6 +31,20 @@
 # {"uid": ..., "cookies": ...}) and is used only for that one
 # check — it is never saved, never logged and never returned.
 #
+# STRICT rule for the per-row cookie flow (check_facebook_with_cookies):
+# LIVE means THIS row's cookie successfully logged in — m.facebook
+# serves the real profile page with that session, AND the cookie is
+# first confirmed alive (the m.facebook home page loads logged-in
+# with it). A public profile loads even without a session, so a
+# viewable profile with a dead/unconfirmed cookie is UNKNOWN, never
+# LIVE. A cookie that cannot log in (redirect to /login/, an empty
+# shell, "content isn't available") or a missing cookie is NEVER
+# LIVE. A failed login maps to SUSPENDED only when the public
+# cross-check confirms the account itself is gone (SUSPENDED /
+# NOT_FOUND); a public LIVE verdict never counts — it becomes UNKNOWN
+# (the cookie looks dead/expired). No cookie at all -> UNKNOWN.
+# There is no public-mode LIVE fallback anywhere in this flow.
+#
 # Session storage: facebook_session.json next to this script:
 #   {"cookies": "...", "username": "...", "uid": "...", "saved_at": "..."}
 # NEVER commit facebook_session.json anywhere — the cookie is as
@@ -443,38 +457,93 @@ def check_facebook_uid(value):
     return check_facebook(value)
 
 
+def _cookie_session_alive(cookies):
+    """Is this row cookie a live logged-in session? Fetch the
+    m.facebook home page with the cookie: a dead/expired cookie is
+    served the login page ("Facebook - log in or sign up"); a live
+    session is served the logged-in home. Returns True (alive),
+    False (dead), or None (cannot tell — network error or an
+    unexpected page). Never raises, never logs the cookie."""
+    try:
+        r = requests.get("https://m.facebook.com/",
+                         headers=_fb_headers(cookies), timeout=15,
+                         allow_redirects=True)
+        final = (r.url or "").lower()
+        page = (r.text or "").lower()
+        if "/login/" in final or "/login?" in final:
+            return False
+        if "log in or sign up" in page or "log into facebook" in page:
+            return False
+        if r.status_code != 200:
+            return None
+        return True
+    except Exception:
+        return None
+
+
 def check_facebook_with_cookies(uid, cookies):
     """Check one UID with that row's own cookies (from the Excel
     file's cookie column), instead of the single logged-in session.
 
-    The cookie is used for this one check only and is never saved.
-    - viewable -> LIVE; Error Facebook -> NOT_FOUND.
-    - Not viewable (login/shell, confirmed twice) cannot by itself
-      tell a banned account from a dead/expired cookie, so the UID
-      is cross-checked in public mode first: public LIVE -> LIVE
-      (the cookie looks expired), public SUSPENDED/NOT_FOUND ->
-      that verdict, public UNKNOWN -> UNKNOWN. A dead cookie must
-      never turn a live account into SUSPENDED.
-    - No verdict from the cookie fetch -> public check."""
+    STRICT rule — LIVE means this row's cookie successfully logged
+    in: m.facebook serves the real profile page with that session.
+    A public profile loads even without any session, so "viewable"
+    alone does NOT prove the cookie logged in — a viewable profile
+    only counts as LIVE when the cookie is first confirmed alive
+    (the m.facebook home page loads logged-in with it). The exact
+    mapping:
+      * viewable + cookie confirmed alive -> LIVE (the cookie
+        logged in and the profile loads).
+      * viewable + cookie dead / unconfirmed -> UNKNOWN. The
+        profile may just be publicly viewable; the login cannot
+        be confirmed, so the row must not show LIVE.
+      * HTTP 500 "Error Facebook" -> NOT_FOUND (the UID itself
+        does not exist).
+      * login/shell (confirmed with a second fetch) -> the cookie
+        could not log in. The UID is then cross-checked in public
+        mode ONLY to decide between gone and undecided:
+          - public SUSPENDED / NOT_FOUND -> that verdict (the
+            account itself is confirmed gone/unavailable).
+          - public LIVE -> UNKNOWN. A public LIVE never counts
+            here: the cookie is dead/expired, so the login cannot
+            be confirmed and the row must not show LIVE.
+          - public UNKNOWN -> UNKNOWN.
+      * no cookie at all -> UNKNOWN. A row without a cookie can
+        never be LIVE.
+      * any other state (no verdict from the cookie fetch) ->
+        UNKNOWN.
+    There is NO public-mode LIVE fallback in this flow: no public
+    check can ever make a cookie-checked row LIVE. The cookie is
+    used for this one check only and is never saved, never logged
+    and never returned."""
     cookies = _normalize_cookies(cookies)
-    if not cookies:
-        return check_facebook_uid(uid)
     uid = str(uid).strip().lstrip("@")
+    if not cookies:
+        return "UNKNOWN", "no cookie for this row — login required, never LIVE without one"
     state = _facebook_mobile_profile_state(uid, cookies=cookies)
     if state == "viewable":
-        return "LIVE", "m.facebook (row cookie): profile viewable"
+        # The profile loads — but it may load only because it is
+        # public. Confirm the cookie is a live session before
+        # calling it LIVE.
+        alive = _cookie_session_alive(cookies)
+        if alive is True:
+            return "LIVE", "m.facebook (row cookie): profile viewable — cookie logged in"
+        if alive is False:
+            return "UNKNOWN", "row cookie could not log in — profile is publicly viewable, login not confirmed"
+        return "UNKNOWN", "row cookie session could not be confirmed"
     if state == "error":
         return "NOT_FOUND", "m.facebook (row cookie): Error Facebook"
     if state in {"login", "shell"}:
         if _facebook_mobile_profile_state(uid, cookies=cookies) in {"login", "shell"}:
+            # The cookie could not log in. The public check decides
+            # only whether the account itself is gone — it can never
+            # make this row LIVE.
             pub_status, pub_detail = check_facebook(uid)
-            if pub_status == "LIVE":
-                return "LIVE", "public check: LIVE (row cookie looks expired)"
             if pub_status in {"SUSPENDED", "NOT_FOUND"}:
                 return pub_status, pub_detail
-            return "UNKNOWN", "row cookie not viewable and public check undecided"
+            return "UNKNOWN", "row cookie could not log in (public check: %s) — login not confirmed" % pub_status
         return "UNKNOWN", "m.facebook (row cookie): profile state unclear"
-    return check_facebook(uid)
+    return "UNKNOWN", "m.facebook (row cookie): no verdict from the session fetch"
 
 
 # ---------------- Login validation ----------------
@@ -593,16 +662,15 @@ def check_single():
     if request.method == "POST":
         # Per-row cookie check: {"uid": "4", "cookies": "c_user=...; xs=..."}
         # The cookie is used for this one check only — never saved,
-        # never logged, never returned.
+        # never logged, never returned. POST /check is the file flow,
+        # so it ALWAYS uses the strict per-row rule: without a cookie
+        # that logs in, a row is never LIVE (missing cookie -> UNKNOWN).
         data = request.get_json(silent=True) or {}
         value = str(data.get("uid") or data.get("username") or "").strip().lstrip("@")
         if not value:
             return jsonify({"error": "uid missing, send {\"uid\": \"4\"}"}), 400
         cookies = _normalize_cookies(data.get("cookies") or "")
-        if cookies:
-            status, detail = check_facebook_with_cookies(value, cookies)
-        else:
-            status, detail = check_facebook_uid(value)
+        status, detail = check_facebook_with_cookies(value, cookies)
         return jsonify({"uid": value, "username": value, "status": status,
                         "detail": detail, "mode": _mode()})
     value = (request.args.get("uid") or request.args.get("username") or "").strip().lstrip("@")
@@ -618,25 +686,28 @@ def check_batch():
     data = request.get_json(silent=True) or {}
     values = data.get("uids") or data.get("usernames") or data.get("items") or []
     # Each item is a plain UID string, or {"uid": ..., "cookies": ...}
-    # for a per-row cookie check of just that UID.
+    # for a per-row cookie check of just that UID. Dict items are the
+    # file flow and always use the strict per-row rule (no cookie that
+    # logs in -> never LIVE); plain strings keep the legacy public
+    # check, unchanged.
     jobs = []
     for u in values:
         if isinstance(u, dict):
             uid = str(u.get("uid") or u.get("username") or "").strip().lstrip("@")
             cookies = _normalize_cookies(u.get("cookies") or "")
             if uid:
-                jobs.append((uid, cookies))
+                jobs.append((uid, cookies, True))
         elif str(u).strip():
-            jobs.append((str(u).strip().lstrip("@"), ""))
+            jobs.append((str(u).strip().lstrip("@"), "", False))
     if not jobs:
         return jsonify({"error": "uids list missing, send {\"uids\": [\"4\", \"5\"]}"}), 400
     # No delay between checks: each check starts as soon as a worker
     # is free (5 concurrent) and takes only as long as that check
     # itself takes. Nothing here is bound to a clock.
     def _one(job):
-        u, cookies = job
+        u, cookies, strict = job
         try:
-            if cookies:
+            if strict:
                 status, detail = check_facebook_with_cookies(u, cookies)
             else:
                 status, detail = check_facebook_uid(u)

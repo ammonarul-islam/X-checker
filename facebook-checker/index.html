@@ -218,9 +218,10 @@
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100vw - 28px));background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:700;line-height:1.45;padding:12px 18px;border-radius:8px;opacity:0;pointer-events:none;text-align:center}
   .toast.show{opacity:1}
   ::placeholder{color:var(--muted);opacity:1;font-weight:600}
-  /* Hidden controls: kept in the DOM and fully functional (method,
-     Recheck, backend probing) — just not visible on the page. */
-  .hidden-ctl{display:none!important}
+  .file-counts{display:none;margin-top:12px;padding:12px 14px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:15px;font-weight:700}
+  .file-counts.show{display:block}
+  .file-counts b{font-size:17px}
+  .file-counts .warn{color:var(--susp)}
 </style>
 </head>
 <body>
@@ -239,40 +240,16 @@
     </div>
   </header>
 
-  <!-- Facebook login -->
-  <section class="glass" aria-labelledby="loginHead">
-    <h2 id="loginHead"><span class="step-num">1</span>Facebook login</h2>
-    <p class="hint">Checks run through one logged-in Facebook account — yours. Without a login, checks run in public mode and more results come back UNKNOWN. Log in with a <strong>spare</strong> Facebook account, never your main one.</p>
-    <p class="hint" id="sessionInfo">Session status unknown — the backend is not reachable.</p>
-    <div class="notice warn" id="publicWarning">Not logged in — public checks only. Log in with a spare account for better results.</div>
-    <label for="cookieBox">Session cookies — paste as one string</label>
-    <textarea id="cookieBox" rows="3" placeholder="c_user=...; xs=...; sb=...; datr=..." spellcheck="false" autocomplete="off" autocapitalize="off" style="min-height:84px"></textarea>
-    <div class="actions">
-      <button class="btn btn-primary" id="loginBtn" type="button">Login</button>
-      <button class="btn btn-quiet" id="logoutBtn" type="button">Logout</button>
-    </div>
-    <p class="hint small" id="loginMsg"></p>
-    <details>
-      <summary>How to copy your cookies</summary>
-      <ol class="steps">
-        <li>On your phone, open <strong>Kiwi Browser</strong>, install the <strong>Cookie-Editor</strong> extension, then log in to facebook.com with your <strong>spare</strong> account.</li>
-        <li>Open Cookie-Editor, tap <strong>Export</strong> and copy the cookies, then paste them in the box above and tap Login.</li>
-        <li>On a PC: log in to facebook.com in Chrome, press <strong>F12</strong>, open the <strong>Network</strong> tab, reload the page, click the first request, and copy the whole <strong>Cookie:</strong> header line.</li>
-      </ol>
-    </details>
-    <p class="hint small">Your cookies go only to your own backend on your phone (127.0.0.1:5003). They are never shown on this page, never saved anywhere except the backend&rsquo;s own session file, and never pasted in chat. A cookie works like a password — never share it with anyone.</p>
-  </section>
-
-  <!-- Input -->
+  <!-- Upload file -->
   <section class="glass" aria-labelledby="inHead">
-    <h2 id="inHead"><span class="step-num">2</span>Add Facebook UIDs / usernames</h2>
-    <p class="hint">Upload an Excel file, or write Facebook UIDs (numbers) or usernames below — one per line. A profile link or a leading <span class="mono">@</span> is fine — it will be cleaned up automatically. Duplicates are checked only once.</p>
+    <h2 id="inHead"><span class="step-num">1</span>Upload Excel file</h2>
+    <p class="hint">Upload an Excel file with the Facebook IDs in a column headed &ldquo;Username&rdquo; or &ldquo;UID&rdquo; (in any column) and each row&rsquo;s cookie in column D (or a column headed &ldquo;Cookie&rdquo;). Each ID is checked with its own row&rsquo;s cookie — only rows whose cookie logs in show LIVE. A row with no cookie, or a cookie that cannot log in, never shows LIVE. Duplicates are checked only once.</p>
 
     <div class="upload-box" id="dropZone">
       <label for="excelFile">Upload Excel file (.xlsx, .xls or .csv)</label>
       <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
       <p class="drop-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>You can also drag &amp; drop the file anywhere on this box.</p>
-      <p class="hint small">Only the UIDs/usernames (in the column headed &ldquo;Username&rdquo; or &ldquo;UID&rdquo;, in any column) will be checked. Every other column in each row &mdash; <strong>B, C, D and beyond</strong> &mdash; will <strong>not</strong> be checked; all of it is kept as that UID&rsquo;s details and comes back in the downloaded file, exactly as in your file. <strong>One exception: a column headed &ldquo;Cookie&rdquo; / &ldquo;Cookies&rdquo; (or column D when it holds cookies)</strong> is used to check that row&rsquo;s own ID &mdash; each ID is checked with its own row&rsquo;s cookie, automatically, and if a row has no cookie it is checked with the login above (or in public mode). A cookie is <strong>never</strong> shown on this page and <strong>never</strong> put into any downloaded Excel or .txt file. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
+      <p class="hint small">Only the UIDs/usernames (in the column headed &ldquo;Username&rdquo; or &ldquo;UID&rdquo;, in any column) will be checked. Every other column in each row &mdash; <strong>B, C, D and beyond</strong> &mdash; will <strong>not</strong> be checked; all of it is kept as that UID&rsquo;s details and comes back in the downloaded file, exactly as in your file. <strong>One exception: a column headed &ldquo;Cookie&rdquo; / &ldquo;Cookies&rdquo; (or column D when it holds cookies)</strong> is used to check that row&rsquo;s own ID &mdash; each ID is checked with its own row&rsquo;s cookie, automatically. A row with no cookie, or a cookie that cannot log in, never shows LIVE — it comes back UNKNOWN. A cookie is <strong>never</strong> shown on this page and <strong>never</strong> put into any downloaded Excel or .txt file. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
       <div class="file-info" id="fileInfo">
         <strong id="fileName"></strong>
         <div class="meta" id="fileMeta"></div>
@@ -281,18 +258,7 @@
       </div>
     </div>
 
-    <div class="or-line">or type them manually</div>
-
-    <label for="usernames">UID / username list</label>
-    <textarea id="usernames" placeholder="4&#10;5&#10;20531316728&#10;61596999217014" spellcheck="false"></textarea>
-    <div class="field-meta">
-      <span class="hint" id="countHint">0 UIDs/usernames</span>
-      <span class="field-actions">
-        <button class="link-btn" id="pasteBtn" type="button">Paste from clipboard</button>
-        <button class="link-btn" id="clearInput" type="button">Clear</button>
-      </span>
-    </div>
-    <p class="hint small hidden-ctl">Tip: press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> anywhere on this page to start the check.</p>
+    <div class="file-counts" id="fileCounts"></div>
 
     <div class="backend-row" style="margin-top:16px">
       <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
@@ -336,7 +302,7 @@
 
   <!-- Results -->
   <section class="glass" aria-labelledby="resHead">
-    <h2 id="resHead"><span class="step-num">3</span>Results</h2>
+    <h2 id="resHead"><span class="step-num">2</span>Results</h2>
     <div class="results-tools">
       <div class="search-wrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
@@ -352,7 +318,7 @@
     </div>
 
     <div class="list" id="resultList">
-      <div class="empty"><strong>No results yet</strong>Enter UIDs or usernames above and press Start Check — results will appear here one by one, each with its number.</div>
+      <div class="empty"><strong>No results yet</strong>Upload an Excel file above and press Start Check — results will appear here one by one, each with its number.</div>
     </div>
 
     <div class="actions">
@@ -382,7 +348,6 @@
 (function(){
   "use strict";
   var $ = function(id){ return document.getElementById(id); };
-  var ta = $("usernames");
   // Backend endpoints are kept internal only — there is no address box on
   // the page. The backend runs on the host phone on port 5003
   // (python facebook.py in Termux), under two loopback spellings,
@@ -472,20 +437,29 @@
   }
   var COOKIE_HEADERS = ["cookie","cookies","fb cookie","fb cookies","facebook cookie","facebook cookies","session cookie","session cookies","cookie string","cookies string"];
 
+  // The check list comes ONLY from the uploaded Excel file — there is
+  // no manual UID/username input on this page. applyImportedRows fills
+  // fileUsernames (deduped, in file order) when a file is loaded.
+  var fileUsernames = [];
   function parseUsernames(){
-    var seen = {}, out = [];
-    ta.value.split(/\r?\n/).forEach(function(line){
-      var u = cleanUsername(line);
-      if(!u) return;
-      var key = u.toLowerCase();
-      if(seen[key]) return;
-      seen[key] = 1; out.push(u);
-    });
-    return out;
+    return fileUsernames.slice();
   }
-  function updateCountHint(){ $("countHint").textContent = parseUsernames().length + " UIDs/usernames"; }
-  ta.addEventListener("input", updateCountHint);
-  $("clearInput").addEventListener("click", function(){ ta.value=""; updateCountHint(); ta.focus(); });
+  function updateFileCounts(){
+    // The counts line below the file area: how many IDs the file holds
+    // and how many of those rows have their own cookie. A cookie value
+    // is never shown — only the two counts.
+    var el = $("fileCounts");
+    if(!el) return;
+    if(!fileUsernames.length){
+      el.classList.remove("show");
+      el.textContent = "";
+      return;
+    }
+    var n = fileUsernames.length, c = importedCookieCount;
+    el.innerHTML = "IDs: <b>" + n + "</b> &nbsp;•&nbsp; Cookies: <b>" + c + "</b>" +
+      (c === 0 ? ' &nbsp;—&nbsp; <span class="warn">no cookies found, so nothing can show LIVE</span>' : "");
+    el.classList.add("show");
+  }
 
   // ---- Excel / CSV import (username column only; all columns kept) ----
   function cleanUsername(v){
@@ -607,12 +581,12 @@
     importedCookieCount = cookieRows;
     if(importedHeaders && importedHeaders.length > importedColCount) importedColCount = importedHeaders.length;
     if(!names.length){
-      clearImported(false);
+      clearImported();
       showNotice("warn", "No UIDs or usernames were found in that file. Put one UID or username per row in a column headed \u201CUsername\u201D or \u201CUID\u201D and try again.");
       return;
     }
-    ta.value = names.join("\n");
-    updateCountHint();
+    fileUsernames = names; // the check list — it comes only from the file
+    updateFileCounts();
     $("fileName").textContent = fileName;
     $("fileMeta").textContent = names.length + " UIDs/usernames found in column " + colLetter(importedUserCol) + " · " + importedRowsAll.length + " rows kept · " +
       importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " kept (A" + (importedColCount > 1 ? "\u2013" + colLetter(importedColCount - 1) : "") + ") with all their details" +
@@ -623,16 +597,17 @@
     $("fileCols").textContent = "Columns kept from your file: " + columnNames().join(" · ");
     $("fileInfo").classList.add("show");
     showNotice("ok", "File loaded: " + names.length + " UIDs/usernames from column " + colLetter(importedUserCol) + " are ready, and every row and all " + importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " from " + (fileName || "the file") + " are kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details from every column, and SUSPENDED UIDs/usernames are never put into an Excel file." +
-      (importedCookieCount ? " " + importedCookieCount + " row" + (importedCookieCount === 1 ? " has" : "s have") + " its own cookie in column " + colLetter(importedCookieCol) + ", so each of those IDs will be checked with its own cookie automatically; rows without a cookie use the login above (or public mode). Cookies are never shown on this page and never included in any download." : "") +
+      (importedCookieCount ? " " + importedCookieCount + " row" + (importedCookieCount === 1 ? " has" : "s have") + " its own cookie in column " + colLetter(importedCookieCol) + ", so each of those IDs will be checked with its own cookie automatically; rows without a cookie never show LIVE — they come back UNKNOWN. Cookies are never shown on this page and never included in any download." : " No cookie column was found, so no row can show LIVE — put each row's cookie in column D (or a column headed \u201CCookie\u201D) and upload the file again.") +
       (importedColCount <= 1 ? " Note: only one column was found in this file, so there are no B/C/D details to include — if your file has details in other columns, make sure they are on the same sheet as the usernames." : ""));
   }
-  function clearImported(clearList){
+  function clearImported(){
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = "";
     importedCookieCol = -1; importedCookieByUser = {}; importedCookieCount = 0;
+    fileUsernames = [];
     var fi = $("excelFile"); if(fi) fi.value = "";
     $("fileInfo").classList.remove("show");
     $("fileName").textContent = ""; $("fileMeta").textContent = ""; $("fileCols").textContent = "";
-    if(clearList){ ta.value = ""; updateCountHint(); }
+    updateFileCounts();
   }
   function parseCsvText(text){
     // Small fallback CSV parser (used only if the SheetJS library failed to load).
@@ -766,9 +741,9 @@
     if(window.XLSX) reader.readAsArrayBuffer(file); else reader.readAsText(file);
   }
   $("removeFileBtn").addEventListener("click", function(){
-    clearImported(false);
+    clearImported();
     hideNotice();
-    showNotice("warn", "File removed. The usernames stay in the list below and can still be checked, but the Excel downloads will no longer include the file\u2019s row details.");
+    showNotice("warn", "File removed — upload a file again to check.");
   });
 
   function showNotice(type, msg){
@@ -833,74 +808,35 @@
           if(!res) throw new Error("empty response");
           backendBase = base;
           setBackendStatus("ok");
-          refreshSession();
           return true;
         });
       });
     });
-    return p.catch(function(){ setBackendStatus("bad"); renderSession(); return false; });
+    return p.catch(function(){ setBackendStatus("bad"); return false; });
   }
   $("backendRecheck").addEventListener("click", function(){ probeBackend(); });
 
   // ---- Backend check ----
-  function backendCheckAt(base, username){
-    var url = base + "/check?uid=" + encodeURIComponent(username);
-    return fetchWithTimeout(url, 15000).then(function(res){
-      return res.text().then(function(text){
-        try {
-          var data = JSON.parse(text);
-          var raw = data.status || data.result || data.state || data.check || "";
-          if(!raw && typeof data === "string") raw = data;
-          return normalizeStatus(raw);
-        } catch(e){
-          return normalizeStatus(text);
-        }
-      });
-    });
-  }
+  // File-only: every row is checked with its own cookie from the Excel
+  // file, through POST /check carrying {"uid", "cookies"}. The cookie
+  // never goes in a URL, is never saved by the page, and the backend
+  // never saves or returns it. There is NO public-mode fallback here:
+  // if the POST fails, the row is ERROR — a public check must never
+  // make a cookie-checked row LIVE. Rows without a cookie never reach
+  // this function at all: the check workers mark them UNKNOWN directly.
   function checkViaBackend(username, cookies){
-    // With a per-row cookie (from the Excel file's cookie column), the
-    // check is a POST carrying that row's cookie, used for this one UID
-    // only — the cookie never goes in a URL, is never saved by the page,
-    // and the backend never saves or returns it. If that POST fails
-    // (e.g. the backend on the phone is still the older one without
-    // POST /check), fall back to the normal check instead of failing
-    // the row outright. Without a cookie, the normal GET check runs.
-    if(cookies){
-      var base = backendBase || BACKEND_BASES[0];
-      return postJSON(base + "/check", { uid: username, cookies: cookies }, 20000).then(function(res){
-        return res.text().then(function(text){
-          var d = {}; try { d = JSON.parse(text); } catch(e){}
-          if(!res.ok) throw new Error((d && d.error) || ("HTTP " + res.status));
-          backendBase = base;
-          setBackendStatus("ok");
-          return normalizeStatus(d.status || "");
-        });
-      }).catch(function(){
-        return checkViaBackendPublic(username);
-      });
-    }
-    return checkViaBackendPublic(username);
-  }
-  function checkViaBackendPublic(username){
-    // Use the base that answered last time; if it fails at the network
-    // level, rediscover the backend across every known port/spelling
-    // before giving up and reporting ERROR.
-    var tried = {};
-    function tryBase(base){
-      tried[base] = 1;
-      return backendCheckAt(base, username).then(function(status){
+    var base = backendBase || BACKEND_BASES[0];
+    return postJSON(base + "/check", { uid: username, cookies: cookies }, 20000).then(function(res){
+      return res.text().then(function(text){
+        var d = {}; try { d = JSON.parse(text); } catch(e){}
+        if(!res.ok) throw new Error((d && d.error) || ("HTTP " + res.status));
         backendBase = base;
         setBackendStatus("ok");
-        return status;
+        return normalizeStatus(d.status || "");
       });
-    }
-    var first = backendBase ? tryBase(backendBase) : Promise.reject(new Error("no known base"));
-    return first.catch(function(){
-      var rest = BACKEND_BASES.filter(function(b){ return !tried[b]; });
-      var p = Promise.reject(new Error("start"));
-      rest.forEach(function(base){ p = p.catch(function(){ return tryBase(base); }); });
-      return p.catch(function(){ setBackendStatus("bad"); return "ERROR"; });
+    }).catch(function(){
+      setBackendStatus("bad");
+      return "ERROR";
     });
   }
 
@@ -956,28 +892,13 @@
     }
   }
 
-  function detailsText(username){
-    // The details from the username's own row in the uploaded file (every column except the username column).
-    var src = importedRowByUser[username.toLowerCase()];
-    if(!src) return "";
-    var parts = [];
-    for(var c = 0; c < src.length; c++){
-      if(c === importedUserCol || c === importedCookieCol) continue; // never show a cookie, even in details
-      var v = src[c] === null || src[c] === undefined ? "" : String(src[c]).trim();
-      if(!v) continue;
-      var h = importedHeaders && importedHeaders[c] !== undefined && importedHeaders[c] !== null ? String(importedHeaders[c]).trim() : "";
-      parts.push(h ? h + ": " + v : v);
-    }
-    return parts.join(" · ");
-  }
-
   function badgeLabel(s){
     return { LIVE:"LIVE", SUSPENDED:"SUSPENDED", NOT_FOUND:"NOT FOUND", UNKNOWN:"UNKNOWN", ERROR:"ERROR" }[s] || s;
   }
 
   function renderList(){
     if(!results.length){
-      listEl.innerHTML = '<div class="empty"><strong>No results yet</strong>Enter usernames above and press Start Check — results will appear here one by one, each with its number.</div>';
+      listEl.innerHTML = '<div class="empty"><strong>No results yet</strong>Upload an Excel file above and press Start Check — results will appear here one by one, each with its number.</div>';
       return;
     }
     // Keep each result's original number (r.seq, fixed at first check),
@@ -1039,23 +960,6 @@
     renderList();
   });
 
-  // ---- Paste usernames from clipboard ----
-  $("pasteBtn").addEventListener("click", function(){
-    if(!navigator.clipboard || !navigator.clipboard.readText){
-      showNotice("warn", "This browser does not allow reading the clipboard here — paste into the box with your keyboard instead.");
-      ta.focus(); return;
-    }
-    navigator.clipboard.readText().then(function(text){
-      if(!text || !text.trim()){ showToast("The clipboard is empty — nothing to paste."); return; }
-      ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" + text.trim() : text.trim();
-      updateCountHint();
-      showToast("Pasted — " + parseUsernames().length + " usernames in the list now.");
-    }).catch(function(){
-      showNotice("warn", "Clipboard access was blocked by the browser — paste into the box with your keyboard instead.");
-      ta.focus();
-    });
-  });
-
   // ---- Drag & drop the Excel file onto the upload box ----
   var dropZone = $("dropZone"), fileInput = $("excelFile");
   ["dragenter", "dragover"].forEach(function(ev){
@@ -1075,13 +979,6 @@
     fileInput.dispatchEvent(new Event("change", { bubbles: true }));
   });
 
-  // ---- Keyboard shortcut: Ctrl/Cmd + Enter starts the check ----
-  document.addEventListener("keydown", function(e){
-    if((e.ctrlKey || e.metaKey) && e.key === "Enter" && !running && !startBtn.disabled){
-      e.preventDefault(); startBtn.click();
-    }
-  });
-
   // ---- Toast whenever a download / copy message appears ----
   var copyMsgEl = $("copyMsg");
   if(window.MutationObserver && copyMsgEl){
@@ -1095,13 +992,12 @@
     running = on;
     startBtn.disabled = on;
     stopBtn.disabled = !on;
-    ta.disabled = on;
     $("excelFile").disabled = on;
   }
 
   startBtn.addEventListener("click", function(){
     var names = parseUsernames();
-    if(!names.length){ showNotice("warn", "Enter at least one UID or username first — one per line."); ta.focus(); return; }
+    if(!names.length){ showNotice("warn", "Upload an Excel file first — the IDs and their cookies come from the file."); $("excelFile").focus(); return; }
     hideNotice();
     results = []; counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
     renderStats(); renderList();
@@ -1133,8 +1029,12 @@
       var i = nextIndex++;
       var u = names[i];
       $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
-      var fn = checkViaBackend;
-      return fn(u, importedCookieByUser[u.toLowerCase()] || "").then(function(status){
+      // A row with no cookie is UNKNOWN without any backend call: only
+      // a cookie that logs in can ever show LIVE, so there is nothing
+      // for the backend to decide for this row.
+      var cookie = importedCookieByUser[u.toLowerCase()] || "";
+      var checkPromise = cookie ? checkViaBackend(u, cookie) : Promise.resolve("UNKNOWN");
+      return checkPromise.then(function(status){
         if(status === "ERROR") backendFailed++;
         // seq is fixed forever at this moment: it is the number shown on the
         // page and the position this username keeps through filters, searches,
@@ -1205,8 +1105,11 @@
       var keepNo = results[idx].seq || (idx + 1);
       var keepRows = rowNosForUser(u);
       $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
-      var fn = checkViaBackend;
-      return fn(u, importedCookieByUser[u.toLowerCase()] || "").then(function(status){
+      // A row with no cookie stays UNKNOWN on retry too — only a cookie
+      // that logs in can ever show LIVE, so there is nothing to re-check.
+      var cookie = importedCookieByUser[u.toLowerCase()] || "";
+      var checkPromise = cookie ? checkViaBackend(u, cookie) : Promise.resolve("UNKNOWN");
+      return checkPromise.then(function(status){
         if(results[idx].status !== status) changed++;
         results[idx].status = status; // in place — same index, same seq, same file row
         recomputeCounts();
@@ -1452,87 +1355,18 @@
     renderStats(); renderList();
   });
 
-  // ---- Facebook login ----
-  // The cookies go only to the user's own backend on the phone
-  // (127.0.0.1:5003). They are never displayed on this page and never
-  // saved anywhere except the backend's own session file.
-  var cookieBox = $("cookieBox"), loginMsgEl = $("loginMsg");
-  var sessionLoggedIn = false, sessionUser = null, sessionUid = null;
-  function setLoginMsg(text){
-    if(loginMsgEl) loginMsgEl.textContent = text || "";
-  }
-  function renderSession(){
-    var info = $("sessionInfo"), warn = $("publicWarning");
-    if(!info) return;
-    if(!backendBase){
-      info.textContent = "Session status unknown — the backend is not reachable.";
-      if(warn) warn.classList.remove("show");
-      return;
-    }
-    if(sessionLoggedIn){
-      info.textContent = "Logged in" + (sessionUser ? " as " + sessionUser : "") + (sessionUid ? " (ID " + sessionUid + ")" : "") + " — checks run through this account.";
-      if(warn) warn.classList.remove("show");
-    } else {
-      info.textContent = "No Facebook account logged in — checks run in public mode.";
-      if(warn) warn.classList.add("show");
-    }
-  }
-  function refreshSession(){
-    if(!backendBase){ renderSession(); return; }
-    fetchWithTimeout(backendBase + "/api/session", 4000).then(function(res){
-      return res.text().then(function(text){
-        try { return JSON.parse(text); } catch(e){ return {}; }
-      });
-    }).then(function(d){
-      sessionLoggedIn = !!d.logged_in;
-      sessionUser = d.username || null;
-      sessionUid = d.uid || null;
-      renderSession();
-    }).catch(function(){ renderSession(); });
-  }
+  // ---- POST helper (used by the per-row cookie check) ----
+  // A JSON POST forces a CORS preflight (OPTIONS); the backend answers
+  // it with 204 + full CORS headers, so this works against the local
+  // backend from a page on any origin.
   function postJSON(url, data, ms){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
-    // A JSON POST forces a CORS preflight (OPTIONS); the backend answers
-    // it with 204 + full CORS headers, so this works against the local
-    // backend from a page on any origin.
     return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data), signal: ctrl.signal })
       .finally(function(){ clearTimeout(t); });
   }
-  $("loginBtn").addEventListener("click", function(){
-    var cookies = cookieBox.value.trim();
-    if(!cookies){ setLoginMsg("Paste your session cookies first."); return; }
-    if(!backendBase){ setLoginMsg("The backend is not reachable — start python facebook.py in Termux first."); return; }
-    setLoginMsg("Logging in…");
-    postJSON(backendBase + "/api/login", { cookies: cookies }, 25000).then(function(res){
-      return res.text().then(function(text){
-        var d = {}; try { d = JSON.parse(text); } catch(e){}
-        if(!res.ok) throw new Error(d.error || ("HTTP " + res.status));
-        return d;
-      });
-    }).then(function(d){
-      cookieBox.value = "";
-      sessionLoggedIn = true;
-      sessionUser = d.username || null;
-      sessionUid = d.uid || null;
-      setLoginMsg("Logged in" + (sessionUser ? " as " + sessionUser : "") + (sessionUid ? " (ID " + sessionUid + ")" : "") + ".");
-      renderSession();
-    }).catch(function(err){
-      setLoginMsg("Login failed — " + (err && err.message ? err.message : "check the cookies and try again."));
-    });
-  });
-  $("logoutBtn").addEventListener("click", function(){
-    if(!backendBase){ setLoginMsg("The backend is not reachable."); return; }
-    postJSON(backendBase + "/api/logout", {}, 10000).then(function(){
-      sessionLoggedIn = false; sessionUser = null; sessionUid = null;
-      setLoginMsg("Logged out — checks now run in public mode.");
-      renderSession();
-    }).catch(function(){
-      setLoginMsg("Logout failed — try again.");
-    });
-  });
 
-  updateCountHint(); renderStats(); renderList();
+  renderStats(); renderList();
   probeBackend();
 })();
 </script>
