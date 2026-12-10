@@ -215,6 +215,7 @@
   .item .retry-one{flex:0 0 auto;border:1px solid var(--unk);background:var(--unk-bg);color:var(--unk);font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;cursor:pointer;min-height:34px;white-space:nowrap}
   .item .retry-one:disabled{cursor:not-allowed}
   .item .rowno{font-size:11.5px;font-weight:800;color:var(--faint);white-space:nowrap}
+  .item .est{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100vw - 28px));background:var(--ink);color:var(--ink-text);font-size:14px;font-weight:700;line-height:1.45;padding:12px 18px;border-radius:8px;opacity:0;pointer-events:none;text-align:center}
   .toast.show{opacity:1}
   ::placeholder{color:var(--muted);opacity:1;font-weight:600}
@@ -250,6 +251,7 @@
       <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
       <p class="drop-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>You can also drag &amp; drop the file anywhere on this box.</p>
       <p class="hint small">Only the UIDs/usernames (in the column headed &ldquo;Username&rdquo; or &ldquo;UID&rdquo;, in any column) will be checked. Every other column in each row &mdash; <strong>B, C, D and beyond</strong> &mdash; will <strong>not</strong> be checked; all of it is kept as that UID&rsquo;s details and comes back in the downloaded file, exactly as in your file. <strong>One exception: a column headed &ldquo;Cookie&rdquo; / &ldquo;Cookies&rdquo; (or column D when it holds cookies)</strong> is used to check that row&rsquo;s own ID &mdash; each ID is checked with its own row&rsquo;s cookie, automatically. A row with no cookie, or a cookie that cannot log in, never shows LIVE — it comes back UNKNOWN. A cookie is <strong>never</strong> shown on this page and <strong>never</strong> put into any downloaded Excel or .txt file. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
+      <p class="hint small">Estimated creation year: each result shows &ldquo;est. 2024&rdquo; next to its status, and the downloads carry an &ldquo;Est. Created (approx.)&rdquo; column. Facebook does not publish when an account was created, so the year is only estimated from the UID number — it is approximate and can be off by about a year near a range boundary.</p>
       <div class="file-info" id="fileInfo">
         <strong id="fileName"></strong>
         <div class="meta" id="fileMeta"></div>
@@ -474,6 +476,65 @@
     s = s.replace(/^profile\.php\?id=/i, "");
     s = s.split(/[/?#]/)[0];
     return s.replace(/^@+/, "").replace(/\s+/g, "");
+  }
+  function estimateCreated(uid){
+    // Estimated creation year from the Facebook UID number. Facebook
+    // assigns UIDs roughly in increasing order over time, so the range
+    // a UID falls into says roughly which year the account was made.
+    // This is an ESTIMATE, not Facebook's record: Facebook publishes
+    // no creation date anywhere, and near a range boundary the year
+    // can be off by about a year. Returns a year or year-range string,
+    // or null when it cannot be estimated (vanity names, and UID shapes
+    // outside the published ranges). The UID is handled as a string
+    // throughout and compared by prefix/length only — UIDs can be 17
+    // digits, past the safe-integer range, so it must never be parsed
+    // as a number or a float.
+    // Boundary rule: a boundary prefix belongs to the earlier year
+    // (e.g. prefix 1000004 is 2009, 1000005 starts 2010) — that is
+    // the reading that matches the verified anchor UID 100000474070000,
+    // created in November 2009.
+    if(uid === null || uid === undefined) return null;
+    var s = String(uid).trim();
+    if(!/^\d+$/.test(s)) return null; // vanity names ("zuck") have no UID to date
+    var len = s.length;
+    if(len <= 8) return "2004–2007";
+    if(len <= 10) return "2007–2009";
+    // 11 digits: every 11-digit UID is above 1,140,000,000, so all of
+    // them fall in the 2009 range (the 2008 sub-range 1,000,000,000–
+    // 1,140,000,000 only holds 10-digit values).
+    if(len === 11) return "2009";
+    if(len === 14 && s.indexOf("615") === 0){
+      // New-style IDs, since about mid-2023. Compare the first 5
+      // digits as strings (same length, so string order is numeric order).
+      var p5 = s.slice(0, 5);
+      if(p5 <= "61555") return "2023";
+      if(p5 <= "61566") return "2024";
+      if(p5 <= "61578") return "2025";
+      if(p5 <= "61700") return "2025–2026";
+      return "2026"; // beyond the published table: the newest 615 range
+    }
+    if(len === 15 && s.indexOf("1000") === 0){
+      // Classic 64-bit IDs, December 2009 to mid-2023. Compare the
+      // first 7 digits as strings.
+      var p7 = s.slice(0, 7);
+      if(p7 <= "1000004") return "2009";
+      if(p7 <= "1000010") return "2010";
+      if(p7 <= "1000030") return "2011";
+      if(p7 <= "1000040") return "2012";
+      if(p7 <= "1000070") return "2013";
+      if(p7 <= "1000080") return "2014";
+      if(p7 <= "1000100") return "2015";
+      if(p7 <= "1000140") return "2016";
+      if(p7 <= "1000220") return "2017";
+      if(p7 <= "1000300") return "2018";
+      if(p7 <= "1000450") return "2019";
+      if(p7 <= "1000650") return "2020";
+      if(p7 <= "1000770") return "2021";
+      if(p7 <= "1000890") return "2022";
+      if(p7 <= "1001000") return "2023";
+      return "2023"; // still the 1000 family: late 2023, before the 615 switch
+    }
+    return null;
   }
   function headerWord(v){
     return String(v === null || v === undefined ? "" : v).trim().toLowerCase().replace(/[:#]+$/, "");
@@ -933,6 +994,11 @@
       div.appendChild(num); div.appendChild(who);
       var rowNos = rowNosForUser(r.username);
       div.appendChild(badge);
+      // Estimated creation year, from the UID number — "est. 2024", or
+      // "est. —" when it cannot be estimated (vanity names, unknown UID
+      // shapes). It is an estimate, never an exact date.
+      var est = document.createElement("span"); est.className = "est"; est.textContent = "est. " + (estimateCreated(r.username) || "—");
+      div.appendChild(est);
       if((r.status === "UNKNOWN" || r.status === "ERROR")){
         var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
         rb.disabled = running;
@@ -1156,7 +1222,7 @@
       lines.push("");
       lines.push("=== " + cat + " (" + inCat.length + ") ===");
       if(hasFile && inCat.length){
-        lines.push("No.\t" + columnNames().join("\t") + "\tStatus\tProfile URL\tOriginal Row");
+        lines.push("No.\t" + columnNames().join("\t") + "\tStatus\tEst. Created (approx.)\tProfile URL\tOriginal Row");
       }
       inCat.forEach(function(r){
         if(hasFile){
@@ -1165,7 +1231,7 @@
             if(entry.key !== key) return;
             var cells = [];
             exportColIndexes().forEach(function(i){ cells.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : ""); });
-            lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + r.status + "\thttps://www.facebook.com/" + r.username + "\t" + entry.rowNo);
+            lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + r.status + "\t" + (estimateCreated(r.username) || "—") + "\thttps://www.facebook.com/" + r.username + "\t" + entry.rowNo);
             wrote = true;
           });
           if(wrote) return;
@@ -1208,7 +1274,7 @@
     if(importedRowsAll.length){
       var width = exportWidth();
       var header = columnNames();
-      header.push("Original Row"); header.push("Status"); header.push("Profile URL");
+      header.push("Original Row"); header.push("Status"); header.push("Est. Created (approx.)"); header.push("Profile URL");
       aoa.push(header);
       var inFile = {};
       importedRowsAll.forEach(function(entry){
@@ -1217,7 +1283,7 @@
         if(!wanted(status)) return; // not checked, or filtered out of this export
         var row = [];
         exportColIndexes().forEach(function(i){ row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : ""); });
-        row.push(entry.rowNo); row.push(status); row.push("https://www.facebook.com/" + (nameByKey[entry.key] || entry.key));
+        row.push(entry.rowNo); row.push(status); row.push(estimateCreated(nameByKey[entry.key] || entry.key) || "—"); row.push("https://www.facebook.com/" + (nameByKey[entry.key] || entry.key));
         aoa.push(row);
       });
       // Usernames typed by hand (not in the file) keep their seq order, after the file rows.
@@ -1228,14 +1294,14 @@
         cols.forEach(function(){ row.push(""); });
         var pos = cols.indexOf(importedUserCol);
         if(pos > -1) row[pos] = r.username;
-        row.push(r.seq || ""); row.push(r.status); row.push("https://www.facebook.com/" + r.username);
+        row.push(r.seq || ""); row.push(r.status); row.push(estimateCreated(r.username) || "—"); row.push("https://www.facebook.com/" + r.username);
         aoa.push(row);
       });
     } else {
-      aoa.push(["No.", "Username", "Status", "Profile URL"]);
+      aoa.push(["No.", "Username", "Status", "Est. Created (approx.)", "Profile URL"]);
       sortedResults().forEach(function(r){
         if(!wanted(r.status)) return;
-        aoa.push([r.seq || "", r.username, r.status, "https://www.facebook.com/" + r.username]);
+        aoa.push([r.seq || "", r.username, r.status, estimateCreated(r.username) || "—", "https://www.facebook.com/" + r.username]);
       });
     }
     return aoa;
