@@ -242,7 +242,7 @@
   <!-- Input -->
   <section class="glass" aria-labelledby="inHead">
     <h2 id="inHead"><span class="step-num">1</span>Add usernames</h2>
-    <p class="hint">Upload an Excel file, or write usernames below. A leading <span class="mono">@</span> is fine — it will be removed automatically. Duplicates are checked only once.</p>
+    <p class="hint">Upload an Excel file, or write usernames below. A leading <span class="mono">@</span> is fine — it will be removed automatically. Duplicates are checked only once. When X provides it, the date each account was created is shown next to its result and in the downloads — usually the full date (e.g. Sunday, 1 March 2020), sometimes only the month and year.</p>
 
     <div class="upload-box" id="dropZone">
       <label for="excelFile">Upload Excel file (.xlsx, .xls or .csv)</label>
@@ -723,6 +723,38 @@
     return "UNKNOWN"; // LOGIN_WALL and anything else
   }
 
+  // ---- Joined date ("when was this account created") ----
+  // X shows only "Joined March 2020" (month + year) on a profile, but the
+  // underlying user data carries a full created_at timestamp. The backend
+  // sends it as joined_display ("Sunday, 1 March 2020"); this parser is
+  // for the direct-from-browser check, which reads the same data itself.
+  // The weekday is computed from the date, never copied from the raw
+  // string. Returns {joined, joined_display}, both null when unknown.
+  var MONTHS_FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var WEEKDAYS_FULL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var MONTH_NUM = {jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11};
+  function parseJoinedDate(raw){
+    if(!raw) return { joined: null, joined_display: null };
+    var s = String(raw).trim();
+    var m = /^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+\d{1,2}:\d{2}:\d{2}\s+[+-]\d{4}\s+(\d{4})$/.exec(s);
+    var d = null;
+    if(m){
+      var mon = MONTH_NUM[m[1].toLowerCase()];
+      if(mon !== undefined){
+        var day = parseInt(m[2], 10), year = parseInt(m[3], 10);
+        d = new Date(Date.UTC(year, mon, day));
+        if(d.getUTCFullYear() !== year || d.getUTCMonth() !== mon || d.getUTCDate() !== day) d = null; // e.g. Feb 30
+      }
+    } else {
+      var t = Date.parse(s);
+      if(!isNaN(t)) d = new Date(t);
+    }
+    if(!d) return { joined: null, joined_display: null };
+    var iso = d.getUTCFullYear() + "-" + ("0" + (d.getUTCMonth() + 1)).slice(-2) + "-" + ("0" + d.getUTCDate()).slice(-2);
+    var display = WEEKDAYS_FULL[d.getUTCDay()] + ", " + d.getUTCDate() + " " + MONTHS_FULL[d.getUTCMonth()] + " " + d.getUTCFullYear();
+    return { joined: iso, joined_display: display };
+  }
+
   function fetchWithTimeout(url, ms){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
@@ -786,6 +818,8 @@
   modeSel.addEventListener("change", function(){ probeBackend(); });
 
   // ---- Backend check ----
+  // Returns {status, joined, joined_display} — the backend sends the
+  // account's creation date when X provides it (see parseJoinedDate).
   function backendCheckAt(base, username){
     var url = base + "/check?username=" + encodeURIComponent(username);
     return fetchWithTimeout(url, 15000).then(function(res){
@@ -794,9 +828,11 @@
           var data = JSON.parse(text);
           var raw = data.status || data.result || data.state || data.check || "";
           if(!raw && typeof data === "string") raw = data;
-          return normalizeStatus(raw);
+          return { status: normalizeStatus(raw),
+                   joined: data.joined || null,
+                   joined_display: data.joined_display || null };
         } catch(e){
-          return normalizeStatus(text);
+          return { status: normalizeStatus(text), joined: null, joined_display: null };
         }
       });
     });
@@ -808,10 +844,10 @@
     var tried = {};
     function tryBase(base){
       tried[base] = 1;
-      return backendCheckAt(base, username).then(function(status){
+      return backendCheckAt(base, username).then(function(res){
         backendBase = base;
         setBackendStatus("ok");
-        return status;
+        return res;
       });
     }
     var first = backendBase ? tryBase(backendBase) : Promise.reject(new Error("no known base"));
@@ -819,7 +855,7 @@
       var rest = BACKEND_BASES.filter(function(b){ return !tried[b]; });
       var p = Promise.reject(new Error("start"));
       rest.forEach(function(base){ p = p.catch(function(){ return tryBase(base); }); });
-      return p.catch(function(){ setBackendStatus("bad"); return "ERROR"; });
+      return p.catch(function(){ setBackendStatus("bad"); return { status: "ERROR", joined: null, joined_display: null }; });
     });
   }
 
@@ -829,21 +865,36 @@
   function checkViaBrowser(username){
     var url = "https://syndication.twitter.com/srv/timeline-profile/screen-name/" + encodeURIComponent(username) + "?t=" + Date.now();
     return fetchWithTimeout(url, 15000).then(function(r){ return r.text(); }).then(function(body){
+      var jd = { joined: null, joined_display: null };
+      function withJoined(status){
+        return { status: status, joined: jd.joined, joined_display: jd.joined_display };
+      }
       try {
         var data = JSON.parse(body);
         var props = data.props || {}, pp = props.pageProps || {};
         var timeline = pp.timeline || {};
         var userObj = pp.user || timeline.user || data.user;
-        if(userObj || (timeline.entries && timeline.entries.length)) return "LIVE";
-        if(pp.notFound || data.notFound) return "NOT_FOUND";
-        if(pp.suspended || data.suspended) return "SUSPENDED";
+        if(userObj && typeof userObj === "object"){
+          // Same data the backend reads: created_at string or created_at_ms.
+          if(userObj.created_at) jd = parseJoinedDate(userObj.created_at);
+          if(!jd.joined_display && userObj.created_at_ms){
+            var ms = Number(userObj.created_at_ms);
+            if(ms >= 1e11 && ms <= 1e14){
+              var dd = new Date(ms);
+              jd = parseJoinedDate(dd.toISOString());
+            }
+          }
+        }
+        if(userObj || (timeline.entries && timeline.entries.length)) return withJoined("LIVE");
+        if(pp.notFound || data.notFound) return withJoined("NOT_FOUND");
+        if(pp.suspended || data.suspended) return withJoined("SUSPENDED");
       } catch(e){}
       var low = (body || "").toLowerCase();
-      for(var i=0;i<SUSP.length;i++) if(low.indexOf(SUSP[i])>-1) return "SUSPENDED";
-      for(var j=0;j<NF.length;j++) if(low.indexOf(NF[j])>-1) return "NOT_FOUND";
-      return "UNKNOWN";
+      for(var i=0;i<SUSP.length;i++) if(low.indexOf(SUSP[i])>-1) return withJoined("SUSPENDED");
+      for(var j=0;j<NF.length;j++) if(low.indexOf(NF[j])>-1) return withJoined("NOT_FOUND");
+      return withJoined("UNKNOWN");
     }).catch(function(){
-      return "UNKNOWN";
+      return { status: "UNKNOWN", joined: null, joined_display: null };
     });
   }
 
@@ -947,9 +998,13 @@
       var who = document.createElement("div"); who.className = "who";
       var name = document.createElement("span"); name.className = "uname"; name.textContent = "@" + r.username;
       who.appendChild(name);
-      // Only the username is shown here. The rest of the username's row
-      // from the uploaded file (all other columns) is not displayed on the
-      // page — it appears only in the Excel downloads.
+      // The account's creation date, when X provided it — the full date
+      // ("Sunday, 1 March 2020"), or only the month and year when that is
+      // all X gave ("March 2020"), or "—" when it is unknown. The rest of
+      // the username's row from the uploaded file (all other columns) is
+      // not displayed on the page — it appears only in the Excel downloads.
+      var jd = document.createElement("div"); jd.className = "details"; jd.textContent = r.joined_display || "—";
+      who.appendChild(jd);
       var badge = document.createElement("span"); badge.className = "badge b-" + r.status; badge.textContent = badgeLabel(r.status);
       var link = document.createElement("a"); link.href = "https://x.com/" + encodeURIComponent(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = "View on X ↗";
       div.appendChild(num); div.appendChild(who);
@@ -1079,14 +1134,15 @@
       var u = names[i];
       $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
       var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
-      return fn(u).then(function(status){
+      return fn(u).then(function(res){
+        var status = res.status;
         if(status === "ERROR" && modeSel.value === "backend") backendFailed++;
         // seq is fixed forever at this moment: it is the number shown on the
         // page and the position this username keeps through filters, searches,
         // retries and every download. With parallel checks a later username
         // can finish first, so results are kept sorted by seq — a result
         // that finishes early is inserted in its original numbered place.
-        results.push({ username: u, status: status, seq: i + 1 });
+        results.push({ username: u, status: status, seq: i + 1, joined: res.joined || null, joined_display: res.joined_display || null });
         results.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
         counts[status] = (counts[status] || 0) + 1;
         done++;
@@ -1151,9 +1207,12 @@
       var keepRows = rowNosForUser(u);
       $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
       var fn = modeSel.value === "backend" ? checkViaBackend : checkViaBrowser;
-      return fn(u).then(function(status){
+      return fn(u).then(function(res){
+        var status = res.status;
         if(results[idx].status !== status) changed++;
         results[idx].status = status; // in place — same index, same seq, same file row
+        results[idx].joined = res.joined || null;
+        results[idx].joined_display = res.joined_display || null;
         recomputeCounts();
         done++;
         var pct = Math.round(done / total * 100);
@@ -1198,7 +1257,7 @@
       lines.push("");
       lines.push("=== " + cat + " (" + inCat.length + ") ===");
       if(hasFile && inCat.length){
-        lines.push("No.\t" + columnNames().join("\t") + "\tStatus\tProfile URL\tOriginal Row");
+        lines.push("No.\t" + columnNames().join("\t") + "\tJoined\tStatus\tProfile URL\tOriginal Row");
       }
       inCat.forEach(function(r){
         if(hasFile){
@@ -1207,12 +1266,12 @@
             if(entry.key !== key) return;
             var cells = [], width = exportWidth();
             for(var i = 0; i < width; i++) cells.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
-            lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + r.status + "\thttps://x.com/" + r.username + "\t" + entry.rowNo);
+            lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + (r.joined_display || "") + "\t" + r.status + "\thttps://x.com/" + r.username + "\t" + entry.rowNo);
             wrote = true;
           });
           if(wrote) return;
         }
-        lines.push((r.seq || "") + ". " + r.username);
+        lines.push((r.seq || "") + ". " + r.username + (r.joined_display ? " — Joined: " + r.joined_display : ""));
       });
     });
     return lines.join("\n");
@@ -1236,10 +1295,11 @@
     // holds the original seq — so even the LIVE-only file keeps the
     // original numbers (with gaps where non-LIVE usernames were left out),
     // instead of renumbering 1, 2, 3…
-    var statusByKey = {}, nameByKey = {};
+    var statusByKey = {}, nameByKey = {}, joinedByKey = {};
     sortedResults().forEach(function(r){
       statusByKey[r.username.toLowerCase()] = r.status;
       nameByKey[r.username.toLowerCase()] = r.username;
+      joinedByKey[r.username.toLowerCase()] = r.joined_display || "";
     });
     // Excel rule: SUSPENDED usernames are NEVER written to an Excel file.
     // The LIVE file holds LIVE rows only; the other Excel holds every
@@ -1250,7 +1310,7 @@
     if(importedRowsAll.length){
       var width = exportWidth();
       var header = columnNames();
-      header.push("Original Row"); header.push("Status"); header.push("Profile URL");
+      header.push("Original Row"); header.push("Status"); header.push("Joined"); header.push("Profile URL");
       aoa.push(header);
       var inFile = {};
       importedRowsAll.forEach(function(entry){
@@ -1259,7 +1319,7 @@
         if(!wanted(status)) return; // not checked, or filtered out of this export
         var row = [];
         for(var i = 0; i < width; i++) row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
-        row.push(entry.rowNo); row.push(status); row.push("https://x.com/" + (nameByKey[entry.key] || entry.key));
+        row.push(entry.rowNo); row.push(status); row.push(joinedByKey[entry.key] || ""); row.push("https://x.com/" + (nameByKey[entry.key] || entry.key));
         aoa.push(row);
       });
       // Usernames typed by hand (not in the file) keep their seq order, after the file rows.
@@ -1268,14 +1328,14 @@
         var row = [];
         for(var j = 0; j < width; j++) row.push("");
         row[importedUserCol] = r.username;
-        row.push(r.seq || ""); row.push(r.status); row.push("https://x.com/" + r.username);
+        row.push(r.seq || ""); row.push(r.status); row.push(r.joined_display || ""); row.push("https://x.com/" + r.username);
         aoa.push(row);
       });
     } else {
-      aoa.push(["No.", "Username", "Status", "Profile URL"]);
+      aoa.push(["No.", "Username", "Status", "Joined", "Profile URL"]);
       sortedResults().forEach(function(r){
         if(!wanted(r.status)) return;
-        aoa.push([r.seq || "", r.username, r.status, "https://x.com/" + r.username]);
+        aoa.push([r.seq || "", r.username, r.status, r.joined_display || "", "https://x.com/" + r.username]);
       });
     }
     return aoa;
