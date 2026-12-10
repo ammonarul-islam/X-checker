@@ -360,7 +360,7 @@
     <div class="actions">
       <button class="btn btn-quiet" id="clearResultsBtn" type="button" disabled>Clear results</button>
     </div>
-    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with all of their details. The other Excel contains every checked username <strong>except SUSPENDED</strong> — SUSPENDED usernames are never included in any Excel file from this page; they are only counted and shown in the results above. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
+    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The other Excel contains every checked username <strong>except SUSPENDED</strong> — SUSPENDED usernames are never included in any Excel file from this page; they are only counted and shown in the results above. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
     <p class="hint small" id="copyMsg"></p>
   </section>
 
@@ -1304,7 +1304,7 @@
     return lines.join("\n");
   }
 
-  // ---- Excel export: full original rows + details, plus Status and Profile URL ----
+  // ---- Excel export: full original rows + details (the LIVE export has no header row, no Status, no row-number and no Profile URL columns — just the original details, with the Created date last) ----
   function rowsForUser(username){
     var key = username.toLowerCase(), out = [];
     importedRowsAll.forEach(function(entry){ if(entry.key === key) out.push(entry.row); });
@@ -1316,12 +1316,18 @@
     // its stored order, which is the file's original order, and looking the
     // status up by username. The results array's order is never used for
     // file rows, so no check, re-check or retry can ever move a username
-    // to a different row. Each emitted row also carries its "Original Row"
-    // number (its rowNo from the uploaded file).
+    // to a different row. In the all-except-SUSPENDED export each emitted
+    // row also carries its "Original Row" number (its rowNo from the
+    // uploaded file); the LIVE export has no header row at all — its
+    // first row is data — and drops the "Original Row", "Status" and
+    // "Profile URL" columns, keeping only the original details and the
+    // Created date last.
     // Without a file, rows are emitted in seq order and the "No." column
-    // holds the original seq — so even the LIVE-only file keeps the
+    // holds the original seq — so the all-except-SUSPENDED file keeps the
     // original numbers (with gaps where non-LIVE usernames were left out),
-    // instead of renumbering 1, 2, 3…
+    // instead of renumbering 1, 2, 3… The LIVE export drops the "No." and
+    // "Status" columns and has no header row there too: each row is just
+    // [username, Created].
     var statusByKey = {}, nameByKey = {}, createdByKey = {};
     sortedResults().forEach(function(r){
       statusByKey[r.username.toLowerCase()] = r.status;
@@ -1336,9 +1342,13 @@
     var aoa = [];
     if(importedRowsAll.length){
       var width = exportWidth();
-      var header = columnNames();
-      header.push("Original Row"); header.push("Status"); header.push("Profile URL"); if(onlyLive) header.push("Created");
-      aoa.push(header);
+      if(!onlyLive){
+        // The all-except-SUSPENDED export keeps its header row; the LIVE
+        // export has no header row at all — its first row is data.
+        var header = columnNames();
+        header.push("Original Row"); header.push("Status"); header.push("Profile URL");
+        aoa.push(header);
+      }
       var inFile = {};
       importedRowsAll.forEach(function(entry){
         inFile[entry.key] = 1;
@@ -1346,7 +1356,8 @@
         if(!wanted(status)) return; // not checked, or filtered out of this export
         var row = [];
         for(var i = 0; i < width; i++) row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
-        row.push(entry.rowNo); row.push(status); row.push("https://x.com/" + (nameByKey[entry.key] || entry.key)); if(onlyLive) row.push(createdByKey[entry.key] || "—");
+        if(onlyLive){ row.push(createdByKey[entry.key] || "—"); }
+        else { row.push(entry.rowNo); row.push(status); row.push("https://x.com/" + (nameByKey[entry.key] || entry.key)); }
         aoa.push(row);
       });
       // Usernames typed by hand (not in the file) keep their seq order, after the file rows.
@@ -1355,14 +1366,16 @@
         var row = [];
         for(var j = 0; j < width; j++) row.push("");
         row[importedUserCol] = r.username;
-        row.push(r.seq || ""); row.push(r.status); row.push("https://x.com/" + r.username); if(onlyLive) row.push(formatCreated(r));
+        if(onlyLive){ row.push(formatCreated(r)); }
+        else { row.push(r.seq || ""); row.push(r.status); row.push("https://x.com/" + r.username); }
         aoa.push(row);
       });
     } else {
-      aoa.push(onlyLive ? ["No.", "Username", "Status", "Profile URL", "Created"] : ["No.", "Username", "Status", "Profile URL"]);
+      // No header row in the LIVE export — its first row is data.
+      if(!onlyLive) aoa.push(["No.", "Username", "Status", "Profile URL"]);
       sortedResults().forEach(function(r){
         if(!wanted(r.status)) return;
-        var rr = [r.seq || "", r.username, r.status, "https://x.com/" + r.username]; if(onlyLive) rr.push(formatCreated(r)); aoa.push(rr);
+        var rr = onlyLive ? [r.username, formatCreated(r)] : [r.seq || "", r.username, r.status, "https://x.com/" + r.username]; aoa.push(rr);
       });
     }
     return aoa;
@@ -1406,8 +1419,10 @@
     var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table>' + rowsHtml + "</table></body></html>";
     return new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8" });
   }
-  function downloadAoa(aoa, baseName, sheetName, emptyMsg, savedMsg){
-    if(aoa.length <= 1){ $("copyMsg").textContent = emptyMsg; return; }
+  function downloadAoa(aoa, baseName, sheetName, emptyMsg, savedMsg, headerRows){
+    // headerRows = how many header rows this export has (1 normally, 0 for
+    // the LIVE export, which has no header row — its first row is data).
+    if(aoa.length <= (headerRows === 0 ? 0 : 1)){ $("copyMsg").textContent = emptyMsg; return; }
     $("copyMsg").textContent = "Preparing your Excel file — the download should start in a moment…";
     ensureXLSX().then(function(){
       if(window.XLSX){
@@ -1447,7 +1462,7 @@
     var aoa = buildExportAoa(true);
     downloadAoa(aoa, "x_live_results", "LIVE",
       "There are no LIVE usernames to export.",
-      function(name){ return (aoa.length - 1) + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " (" + aoa[0].length + " columns: " + aoa[0].join(", ") + ")." : "."); });
+      function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
   $("fullExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa(false);
