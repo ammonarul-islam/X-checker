@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Telegram Group Poster</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f6f8;
+        --card: #ffffff;
+        --text: #17212b;
+        --muted: #5d6d7e;
+        --border: #d9e1e8;
+        --accent: #229ed9;
+        --accent-dark: #1b87bb;
+        --accent-soft: #e8f4fb;
+        --green: #1e9e57;
+        --green-soft: #e6f6ec;
+        --red: #d64541;
+        --red-soft: #fdecea;
+        --amber: #9a6a00;
+        --amber-soft: #fff4d6;
+        --input-bg: #ffffff;
+        --log-bg: #17212b;
+        --log-text: #d7e3ee;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e1621;
+          --card: #17212b;
+          --text: #e8eef4;
+          --muted: #8ea3b5;
+          --border: #2b3a49;
+          --accent: #2aabee;
+          --accent-dark: #229ed9;
+          --accent-soft: #17303f;
+          --green: #3ecf7a;
+          --green-soft: #14301f;
+          --red: #ff7a72;
+          --red-soft: #3a1d1b;
+          --amber: #ffcf6b;
+          --amber-soft: #38300f;
+          --input-bg: #0e1621;
+          --log-bg: #0a1119;
+          --log-text: #c9d8e6;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 14px 14px 40px; }
+
+      /* Tabs */
+      .tabs {
+        display: flex; gap: 6px; background: var(--card);
+        border: 1px solid var(--border); border-radius: 12px; padding: 6px;
+      }
+      .tabs button {
+        flex: 1; min-height: 46px; border: 0; border-radius: 8px;
+        background: transparent; color: var(--muted);
+        font: inherit; font-weight: 600; cursor: pointer; padding: 8px 6px;
+      }
+      .tabs button.active { background: var(--accent); color: #fff; }
+
+      .backend-line {
+        display: flex; align-items: center; gap: 8px;
+        margin: 12px 2px 0; font-size: 14px; color: var(--muted);
+      }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+      .dot.on { background: var(--green); }
+      .dot.off { background: var(--red); }
+
+      .notice {
+        margin-top: 12px; border-radius: 12px; padding: 14px;
+        border: 1px solid var(--border); background: var(--red-soft);
+      }
+      .notice strong { display: block; margin-bottom: 4px; }
+      .notice p { margin: 0 0 10px; font-size: 15px; }
+      .hidden { display: none !important; }
+
+      .card {
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 12px; padding: 16px; margin-top: 14px;
+      }
+      .card h2 { font-size: 18px; margin: 0 0 4px; }
+      .card .sub { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+      .explain { margin: 0; font-size: 15px; }
+
+      label.field { display: block; margin-bottom: 12px; }
+      label.field > span { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+      label.field > span small { color: var(--muted); font-weight: 400; }
+      input[type="text"], input[type="tel"], input[type="password"], input[type="number"], textarea {
+        width: 100%; min-height: 46px; padding: 10px 12px;
+        border: 1px solid var(--border); border-radius: 9px;
+        background: var(--input-bg); color: var(--text);
+        font: inherit; font-size: 16px;
+      }
+      textarea { min-height: 110px; resize: vertical; }
+      textarea.groups { min-height: 150px; }
+      input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+      .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }
+      .hint { font-size: 13.5px; color: var(--muted); margin: 6px 0 0; }
+      .hint a { color: var(--accent-dark); }
+
+      button.btn {
+        min-height: 48px; padding: 10px 18px; border-radius: 9px;
+        border: 1px solid var(--border); background: var(--card); color: var(--text);
+        font: inherit; font-weight: 600; cursor: pointer;
+      }
+      button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.btn.primary:active { background: var(--accent-dark); }
+      button.btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+      button.btn.small { min-height: 40px; padding: 6px 14px; font-size: 14.5px; }
+      button.btn:disabled { opacity: .55; cursor: default; }
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .btn-row .btn { flex: 1 1 150px; }
+
+      .msg { margin-top: 12px; border-radius: 9px; padding: 10px 12px; font-size: 15px; }
+      .msg.ok { background: var(--green-soft); color: var(--green); }
+      .msg.err { background: var(--red-soft); color: var(--red); }
+      .msg.info { background: var(--accent-soft); color: var(--text); }
+
+      .warn {
+        background: var(--amber-soft); color: var(--amber);
+        border-radius: 9px; padding: 10px 12px; font-size: 14.5px; margin-top: 8px;
+      }
+
+      /* Accounts list */
+      .account {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px 0; border-top: 1px solid var(--border);
+      }
+      .account:first-of-type { border-top: 0; }
+      .avatar {
+        width: 42px; height: 42px; border-radius: 50%; flex: none;
+        background: var(--accent); color: #fff; font-weight: 700;
+        display: flex; align-items: center; justify-content: center; font-size: 17px;
+      }
+      .account .who { flex: 1; min-width: 0; }
+      .account .who strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .account .who span { color: var(--muted); font-size: 14px; word-break: break-all; }
+      .empty { color: var(--muted); margin: 6px 0 2px; }
+
+      /* Schedule times */
+      .times { display: flex; flex-wrap: wrap; gap: 10px; }
+      .time-chip { display: flex; align-items: stretch; }
+      .time-chip input {
+        width: 104px; min-height: 46px; padding: 8px 10px; text-align: center;
+        border: 1px solid var(--border); border-radius: 9px 0 0 9px;
+        background: var(--input-bg); color: var(--text); font: inherit; font-size: 16px;
+      }
+      .time-chip button {
+        width: 40px; min-height: 46px; border: 1px solid var(--border); border-left: 0;
+        border-radius: 0 9px 9px 0; background: var(--card); color: var(--red);
+        font: inherit; font-size: 18px; cursor: pointer;
+      }
+      .add-time { margin-top: 10px; }
+
+      /* Account choice */
+      .choice-row { display: flex; gap: 10px; flex-wrap: wrap; }
+      .choice {
+        flex: 1 1 200px; min-height: 48px; padding: 10px 12px; text-align: left;
+        border: 1px solid var(--border); border-radius: 9px;
+        background: var(--card); color: var(--text); font: inherit; cursor: pointer;
+      }
+      .choice strong { display: block; font-size: 15.5px; }
+      .choice span { color: var(--muted); font-size: 13.5px; }
+      .choice.active { border-color: var(--accent); background: var(--accent-soft); }
+      .pick-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .pick {
+        min-height: 44px; padding: 8px 14px; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--card); color: var(--text);
+        font: inherit; font-size: 15px; cursor: pointer;
+      }
+      .pick.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+      /* Progress */
+      .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+      .pill {
+        font-size: 13.5px; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+        background: var(--accent-soft); color: var(--text);
+      }
+      .pill.on { background: var(--green-soft); color: var(--green); }
+      .pill.off { background: var(--red-soft); color: var(--red); }
+      .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+      @media (max-width: 520px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+      .stat { border: 1px solid var(--border); border-radius: 9px; padding: 10px; text-align: center; }
+      .stat b { display: block; font-size: 22px; line-height: 1.2; }
+      .stat span { color: var(--muted); font-size: 13px; }
+      .stat.next b { font-size: 17px; padding-top: 3px; word-break: break-all; }
+      .bar { height: 10px; border-radius: 999px; background: var(--border); margin-top: 14px; overflow: hidden; }
+      .bar > div { height: 100%; width: 0%; background: var(--accent); transition: width .4s ease; }
+      @media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
+      .current { margin: 12px 0 0; font-size: 15px; word-break: break-all; }
+      .current span { color: var(--muted); }
+
+      .log {
+        background: var(--log-bg); color: var(--log-text);
+        border-radius: 9px; padding: 12px; margin-top: 12px;
+        height: 220px; overflow-y: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="tabs" role="tablist" aria-label="পেজ বাছাই">
+        <button type="button" id="tab-accounts" class="active" role="tab" aria-selected="true">অ্যাকাউন্ট (Accounts)</button>
+        <button type="button" id="tab-poster" role="tab" aria-selected="false">পোস্টার (Poster)</button>
+      </div>
+
+      <div class="backend-line">
+        <span class="dot" id="backend-dot"></span>
+        <span id="backend-text">Backend চেক করা হচ্ছে…</span>
+      </div>
+
+      <div class="notice hidden" id="backend-notice">
+        <strong>Backend চলছে না</strong>
+        <p>আগে Termux-এ backend চালু করুন, তারপর আবার চেষ্টা করুন। Backend চালু না থাকলে লগইন বা পোস্ট — কিছুই কাজ করবে না।</p>
+        <button type="button" class="btn small" id="retry-backend">আবার চেষ্টা করুন</button>
+      </div>
+
+      <!-- ============ ACCOUNTS ============ -->
+      <section id="view-accounts">
+        <div class="card">
+          <h2>Telegram অ্যাকাউন্ট লগইন</h2>
+          <p class="sub">সর্বোচ্চ ৫টা অ্যাকাউন্ট লগইন রাখা যাবে।</p>
+
+          <label class="field">
+            <span>লেবেল <small>(Label — ঐচ্ছিক, যেমন: Account 1)</small></span>
+            <input type="text" id="f-label" autocomplete="off" placeholder="Account 1" />
+          </label>
+          <div class="row2">
+            <label class="field">
+              <span>API ID</span>
+              <input type="text" id="f-api-id" inputmode="numeric" autocomplete="off" placeholder="12345678" />
+            </label>
+            <label class="field">
+              <span>API Hash</span>
+              <input type="text" id="f-api-hash" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcdef0123456789…" />
+            </label>
+          </div>
+          <label class="field">
+            <span>ফোন নাম্বার <small>(দেশের কোডসহ, যেমন +8801…)</small></span>
+            <input type="tel" id="f-phone" autocomplete="off" placeholder="+8801XXXXXXXXX" />
+          </label>
+          <p class="hint">API ID আর API Hash ফ্রি-তে পাবেন <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a> থেকে — ওখানে নিজের নামে একটা app তৈরি করলেই দুটো পেয়ে যাবেন।</p>
+
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="send-code">কোড পাঠান (Send code)</button>
+          </div>
+
+          <div id="code-box" class="hidden">
+            <label class="field" style="margin-top:16px">
+              <span>Telegram-এ আসা কোড</span>
+              <input type="text" id="f-code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" />
+            </label>
+            <label class="field hidden" id="password-field">
+              <span>2FA পাসওয়ার্ড <small>(Two-step verification)</small></span>
+              <input type="password" id="f-password" autocomplete="off" placeholder="আপনার 2FA পাসওয়ার্ড" />
+            </label>
+            <p class="hint">কোডটা কারো সাথে শেয়ার করবেন না — শুধু এই পেজেই বসান।</p>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="do-login">লগইন (Login)</button>
+            </div>
+          </div>
+
+          <div id="login-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>লগইন করা অ্যাকাউন্ট <span id="account-count" style="color:var(--muted);font-size:15px"></span></h2>
+          <div id="account-list"><p class="empty">লোড হচ্ছে…</p></div>
+        </div>
+      </section>
+
+      <!-- ============ POSTER ============ -->
+      <section id="view-poster" class="hidden">
+        <div class="card">
+          <p class="explain">প্রতিটা শিডিউল সময়ে মেসেজটা গ্রুপগুলোতে একটার পর একটা পোস্ট হবে, প্রতিটার মাঝে বিরতি থাকবে — তারপর প্রতিদিন একইভাবে আবার চলবে।</p>
+        </div>
+
+        <div class="card">
+          <h2>মেসেজ ও গ্রুপ</h2>
+          <label class="field">
+            <span>যে মেসেজ পোস্ট হবে</span>
+            <textarea id="p-message" aria-label="যে মেসেজ পোস্ট হবে" placeholder="এখানে পোস্টের লেখাটা লিখুন…"></textarea>
+          </label>
+          <label class="field">
+            <span>গ্রুপের লিংক / Username <small>(প্রতি লাইনে একটা করে)</small></span>
+            <textarea id="p-groups" class="groups" aria-label="গ্রুপের লিংক / Username, প্রতি লাইনে একটা" autocapitalize="off" spellcheck="false" placeholder="https://t.me/examplegroup&#10;@anothergroup&#10;https://t.me/+AbCdEfGh"></textarea>
+          </label>
+          <p class="hint" id="group-count">গ্রুপ: 0টা</p>
+
+          <label class="field" style="margin-top:14px">
+            <span>প্রতিটা পোস্টের মাঝে বিরতি <small>(Delay — সেকেন্ড)</small></span>
+            <input type="number" id="p-delay" aria-label="প্রতিটা পোস্টের মাঝে বিরতি, সেকেন্ডে" min="5" step="1" value="30" inputmode="numeric" />
+          </label>
+          <div class="warn">সতর্কতা: বিরতি প্রায় ২০ সেকেন্ডের কম রাখলে Telegram FloodWait দিতে পারে, এমনকি অ্যাকাউন্ট restrict-ও হতে পারে। নিরাপদ থাকতে ৩০ সেকেন্ড বা তার বেশি রাখুন।</div>
+        </div>
+
+        <div class="card">
+          <h2>শিডিউল সময়</h2>
+          <p class="sub">প্রতিদিন এই সময়গুলোতে পোস্ট শুরু হবে (24-hour, HH:MM)। সময় বদলাতে, যোগ করতে বা মুছতে পারবেন।</p>
+          <div class="times" id="times"></div>
+          <button type="button" class="btn small add-time" id="add-time">+ সময় যোগ করুন</button>
+        </div>
+
+        <div class="card">
+          <h2>কোন অ্যাকাউন্ট থেকে পোস্ট হবে</h2>
+          <div class="choice-row">
+            <button type="button" class="choice active" id="choice-all" aria-pressed="true">
+              <strong>সব অ্যাকাউন্ট</strong>
+              <span>লগইন করা সব অ্যাকাউন্ট পালা করে (round-robin) পোস্ট করবে</span>
+            </button>
+            <button type="button" class="choice" id="choice-pick" aria-pressed="false">
+              <strong>নির্দিষ্ট অ্যাকাউন্ট</strong>
+              <span>নিজে বেছে নিন কোনগুলো পোস্ট করবে</span>
+            </button>
+          </div>
+          <div class="pick-list hidden" id="pick-list"></div>
+          <p class="hint hidden" id="no-accounts-note">এখনো কোনো অ্যাকাউন্ট লগইন করা নেই — আগে Accounts পেজ থেকে লগইন করুন।</p>
+        </div>
+
+        <div class="card">
+          <div class="btn-row" style="margin-top:0">
+            <button type="button" class="btn primary" id="btn-start">শিডিউল চালু (Start schedule)</button>
+            <button type="button" class="btn" id="btn-post-now">এখনই পোস্ট (Post now)</button>
+            <button type="button" class="btn danger" id="btn-stop">বন্ধ করুন (Stop)</button>
+          </div>
+          <div id="poster-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>অগ্রগতি (Progress)</h2>
+          <div class="pill-row">
+            <span class="pill off" id="pill-schedule">শিডিউল: বন্ধ</span>
+            <span class="pill" id="pill-cycle">পোস্ট চলছে না</span>
+          </div>
+          <div class="stats">
+            <div class="stat"><b id="st-sent">0</b><span>পাঠানো হয়েছে (Sent)</span></div>
+            <div class="stat"><b id="st-failed">0</b><span>ব্যর্থ (Failed)</span></div>
+            <div class="stat"><b id="st-total">0</b><span>মোট গ্রুপ (Total)</span></div>
+            <div class="stat next"><b id="st-next">—</b><span>পরের শিডিউল (Next)</span></div>
+          </div>
+          <div class="bar"><div id="progress-bar"></div></div>
+          <p class="current"><span>এখন পোস্ট হচ্ছে:</span> <b id="st-current">—</b></p>
+          <div class="log" id="log">এখনো কোনো লগ নেই।</div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+      var BASES = ["http://127.0.0.1:5004", "http://localhost:5004"];
+      var backendBase = null;
+      var accounts = [];
+      var maxAccounts = 5;
+      var pendingLogin = null; // {phone, phone_code_hash}
+      var pickMode = false;
+      var pickedPhones = {};
+      var prefilledFromConfig = false;
+      var lastLogText = "";
+
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      /* ---------- backend talk ---------- */
+      function fetchWithTimeout(url, options, ms) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = null;
+        if (ctrl) {
+          options = options || {};
+          options.signal = ctrl.signal;
+          timer = setTimeout(function () { ctrl.abort(); }, ms);
+        }
+        return fetch(url, options).then(function (r) {
+          if (timer) clearTimeout(timer);
+          return r;
+        }, function (e) {
+          if (timer) clearTimeout(timer);
+          throw e;
+        });
+      }
+
+      // Tries the known base first, then the other. Throws only when
+      // neither address answers at all (backend not running).
+      function api(path, options, timeoutMs) {
+        options = options || {};
+        var order = backendBase
+          ? [backendBase].concat(BASES.filter(function (b) { return b !== backendBase; }))
+          : BASES.slice();
+        var attempt = function (i) {
+          return fetchWithTimeout(order[i] + path, options, timeoutMs || 8000)
+            .then(function (res) {
+              backendBase = order[i];
+              setBackendState(true);
+              return res.text().then(function (text) {
+                var data = null;
+                try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+                data._httpStatus = res.status;
+                return data;
+              });
+            })
+            .catch(function (err) {
+              if (i + 1 < order.length) return attempt(i + 1);
+              backendBase = null;
+              setBackendState(false);
+              throw err;
+            });
+        };
+        return attempt(0);
+      }
+      function apiGet(path, timeoutMs) { return api(path, { method: "GET" }, timeoutMs); }
+      function apiPost(path, body, timeoutMs) {
+        return api(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body || {})
+        }, timeoutMs || 30000);
+      }
+
+      function setBackendState(online) {
+        $("backend-dot").className = "dot " + (online ? "on" : "off");
+        $("backend-text").textContent = online ? "Backend চালু আছে" : "Backend চলছে না";
+        $("backend-notice").classList.toggle("hidden", online);
+      }
+
+      function showMsg(id, kind, text) {
+        var box = $(id);
+        if (!text) { box.innerHTML = ""; return; }
+        box.innerHTML = '<div class="msg ' + kind + '">' + esc(text) + "</div>";
+      }
+      function errText(data, fallback) {
+        return (data && data.error) ? String(data.error) : fallback;
+      }
+      var BACKEND_DOWN = "Backend চলছে না — আগে Termux-এ backend চালু করুন।";
+
+      /* ---------- tabs ---------- */
+      var activeTab = "accounts";
+      function switchTab(name) {
+        activeTab = name;
+        $("view-accounts").classList.toggle("hidden", name !== "accounts");
+        $("view-poster").classList.toggle("hidden", name !== "poster");
+        $("tab-accounts").classList.toggle("active", name === "accounts");
+        $("tab-poster").classList.toggle("active", name === "poster");
+        $("tab-accounts").setAttribute("aria-selected", name === "accounts" ? "true" : "false");
+        $("tab-poster").setAttribute("aria-selected", name === "poster" ? "true" : "false");
+        if (name === "poster") refreshStatus();
+        if (name === "accounts") refreshAccounts();
+      }
+      $("tab-accounts").addEventListener("click", function () { switchTab("accounts"); });
+      $("tab-poster").addEventListener("click", function () { switchTab("poster"); });
+      $("retry-backend").addEventListener("click", function () {
+        backendBase = null;
+        refreshAccounts();
+        if (activeTab === "poster") refreshStatus();
+      });
+
+      /* ---------- accounts ---------- */
+      function accountTitle(a) {
+        return a.label || a.first_name || a.phone || "Account";
+      }
+      function renderAccounts() {
+        $("account-count").textContent = "(" + accounts.length + "/" + maxAccounts + ")";
+        var list = $("account-list");
+        if (!accounts.length) {
+          list.innerHTML = '<p class="empty">এখনো কোনো অ্যাকাউন্ট লগইন করা নেই। উপরের ফর্ম থেকে লগইন করুন।</p>';
+        } else {
+          list.innerHTML = accounts.map(function (a) {
+            var title = accountTitle(a);
+            var detail = a.phone || "";
+            if (a.username) detail += (detail ? "  •  " : "") + "@" + a.username;
+            return '<div class="account">' +
+              '<div class="avatar">' + esc(String(title).trim().charAt(0).toUpperCase() || "T") + "</div>" +
+              '<div class="who"><strong>' + esc(title) + "</strong><span>" + esc(detail) + "</span></div>" +
+              '<button type="button" class="btn small" data-logout="' + esc(a.phone) + '">Logout</button>' +
+              "</div>";
+          }).join("");
+          var btns = list.querySelectorAll("[data-logout]");
+          for (var i = 0; i < btns.length; i++) {
+            btns[i].addEventListener("click", function () { logout(this.getAttribute("data-logout"), this); });
+          }
+        }
+        renderPickList();
+      }
+
+      function refreshAccounts() {
+        return apiGet("/api/accounts", 4000).then(function (data) {
+          accounts = Array.isArray(data.accounts) ? data.accounts : [];
+          if (data.max_accounts) maxAccounts = data.max_accounts;
+          renderAccounts();
+        }).catch(function () {
+          $("account-list").innerHTML = '<p class="empty">Backend চলছে না — আগে Termux-এ backend চালু করুন।</p>';
+        });
+      }
+
+      function logout(phone, btn) {
+        btn.disabled = true;
+        btn.textContent = "…";
+        apiPost("/api/logout", { phone: phone }).then(function (data) {
+          if (data.ok === false) showMsg("login-msg", "err", errText(data, "Logout করা যায়নি।"));
+          else showMsg("login-msg", "ok", "Logout হয়ে গেছে: " + phone);
+          delete pickedPhones[phone];
+          refreshAccounts();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = "Logout";
+          showMsg("login-msg", "err", BACKEND_DOWN);
+        });
+      }
+
+      $("send-code").addEventListener("click", function () {
+        var label = $("f-label").value.trim();
+        var apiIdRaw = $("f-api-id").value.trim();
+        var apiHash = $("f-api-hash").value.trim();
+        var phone = $("f-phone").value.trim();
+        if (!apiIdRaw || !apiHash || !phone) {
+          showMsg("login-msg", "err", "API ID, API Hash আর ফোন নাম্বার — তিনটাই লাগবে।");
+          return;
+        }
+        if (!/^\d+$/.test(apiIdRaw)) {
+          showMsg("login-msg", "err", "API ID শুধু সংখ্যা হবে — my.telegram.org থেকে ঠিকমতো কপি করুন।");
+          return;
+        }
+        if (phone.charAt(0) !== "+") {
+          showMsg("login-msg", "err", "ফোন নাম্বার দেশের কোডসহ লিখুন, যেমন +8801…");
+          return;
+        }
+        var btn = this;
+        btn.disabled = true;
+        btn.textContent = "কোড পাঠানো হচ্ছে…";
+        showMsg("login-msg", "", "");
+        apiPost("/api/login", {
+          label: label,
+          api_id: parseInt(apiIdRaw, 10),
+          api_hash: apiHash,
+          phone: phone
+        }, 60000).then(function (data) {
+          btn.disabled = false;
+          btn.textContent = "কোড পাঠান (Send code)";
+          if (data.ok === false) {
+            showMsg("login-msg", "err", errText(data, "কোড পাঠানো যায়নি। তথ্যগুলো আবার চেক করুন।"));
+            return;
+          }
+          if (data.already_logged_in) {
+            pendingLogin = null;
+            $("code-box").classList.add("hidden");
+            showMsg("login-msg", "ok", "এই অ্যাকাউন্ট আগেই লগইন করা আছে: " + phone);
+            refreshAccounts();
+            return;
+          }
+          pendingLogin = { phone: phone, phone_code_hash: data.phone_code_hash || "" };
+          $("code-box").classList.remove("hidden");
+          $("password-field").classList.add("hidden");
+          $("f-code").value = "";
+          $("f-password").value = "";
+          showMsg("login-msg", "info", "কোড পাঠানো হয়েছে — Telegram অ্যাপে আসা কোডটা নিচে বসিয়ে লগইন করুন।");
+          $("f-code").focus();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = "কোড পাঠান (Send code)";
+          showMsg("login-msg", "err", BACKEND_DOWN);
+        });
+      });
+
+      $("do-login").addEventListener("click", function () {
+        if (!pendingLogin) {
+          showMsg("login-msg", "err", "আগে “কোড পাঠান” চাপুন।");
+          return;
+        }
+        var code = $("f-code").value.trim();
+        var password = $("f-password").value;
+        var needPasswordShown = !$("password-field").classList.contains("hidden");
+        if (!code && !needPasswordShown) {
+          showMsg("login-msg", "err", "Telegram-এ আসা কোডটা বসান।");
+          return;
+        }
+        if (needPasswordShown && !password) {
+          showMsg("login-msg", "err", "2FA পাসওয়ার্ডটা বসান।");
+          return;
+        }
+        var btn = this;
+        btn.disabled = true;
+        btn.textContent = "লগইন হচ্ছে…";
+        apiPost("/api/verify", {
+          phone: pendingLogin.phone,
+          code: code,
+          password: password,
+          phone_code_hash: pendingLogin.phone_code_hash
+        }, 60000).then(function (data) {
+          btn.disabled = false;
+          btn.textContent = "লগইন (Login)";
+          if (data.need_password) {
+            $("password-field").classList.remove("hidden");
+            showMsg("login-msg", "info", "এই অ্যাকাউন্টে 2FA চালু আছে — পাসওয়ার্ড বসিয়ে আবার লগইন চাপুন।");
+            $("f-password").focus();
+            return;
+          }
+          if (data.ok === false) {
+            showMsg("login-msg", "err", errText(data, "লগইন হয়নি। কোডটা ঠিক আছে কি না চেক করুন।"));
+            return;
+          }
+          var who = "";
+          if (data.user) {
+            who = data.user.first_name || (data.user.username ? "@" + data.user.username : "");
+          }
+          pendingLogin = null;
+          $("code-box").classList.add("hidden");
+          $("f-code").value = "";
+          $("f-password").value = "";
+          $("f-api-hash").value = "";
+          showMsg("login-msg", "ok", "লগইন হয়ে গেছে" + (who ? ": " + who : "") + "। এবার Poster পেজ থেকে পোস্ট সেট করুন।");
+          refreshAccounts();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = "লগইন (Login)";
+          showMsg("login-msg", "err", BACKEND_DOWN);
+        });
+      });
+
+      /* ---------- poster: groups count ---------- */
+      function parseGroups() {
+        return $("p-groups").value.split("\n")
+          .map(function (s) { return s.trim(); })
+          .filter(function (s) { return s.length > 0; });
+      }
+      function updateGroupCount() {
+        $("group-count").textContent = "গ্রুপ: " + parseGroups().length + "টা";
+      }
+      $("p-groups").addEventListener("input", updateGroupCount);
+
+      /* ---------- poster: schedule times ---------- */
+      var DEFAULT_TIMES = ["06:00", "10:00", "15:00", "19:00", "21:00", "01:00", "03:00"];
+      function addTimeChip(value) {
+        var chip = document.createElement("div");
+        chip.className = "time-chip";
+        var input = document.createElement("input");
+        input.type = "text";
+        input.inputMode = "numeric";
+        input.placeholder = "HH:MM";
+        input.value = value || "";
+        input.setAttribute("aria-label", "শিডিউল সময় (HH:MM)");
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", "এই সময়টা মুছুন");
+        remove.addEventListener("click", function () { chip.remove(); });
+        chip.appendChild(input);
+        chip.appendChild(remove);
+        $("times").appendChild(chip);
+        return input;
+      }
+      function setTimes(times) {
+        $("times").innerHTML = "";
+        (times && times.length ? times : DEFAULT_TIMES).forEach(function (t) { addTimeChip(t); });
+      }
+      function readTimes() {
+        var inputs = $("times").querySelectorAll("input");
+        var out = [];
+        for (var i = 0; i < inputs.length; i++) {
+          var v = inputs[i].value.trim();
+          if (!v) return { error: "একটা শিডিউল সময় খালি আছে — সময় বসান অথবা × চেপে মুছে দিন।" };
+          var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v);
+          if (!m) return { error: "“" + v + "” ঠিক সময় না — 24-hour HH:MM ফরম্যাটে লিখুন, যেমন 06:00 বা 19:30।" };
+          if (out.indexOf(v) === -1) out.push(v);
+        }
+        if (!out.length) return { error: "অন্তত একটা শিডিউল সময় লাগবে।" };
+        return { times: out };
+      }
+      $("add-time").addEventListener("click", function () { addTimeChip("").focus(); });
+      setTimes(DEFAULT_TIMES);
+
+      /* ---------- poster: account choice ---------- */
+      function setPickMode(on) {
+        pickMode = on;
+        $("choice-all").classList.toggle("active", !on);
+        $("choice-pick").classList.toggle("active", on);
+        $("choice-all").setAttribute("aria-pressed", on ? "false" : "true");
+        $("choice-pick").setAttribute("aria-pressed", on ? "true" : "false");
+        renderPickList();
+      }
+      $("choice-all").addEventListener("click", function () { setPickMode(false); });
+      $("choice-pick").addEventListener("click", function () { setPickMode(true); });
+
+      function renderPickList() {
+        var list = $("pick-list");
+        $("no-accounts-note").classList.toggle("hidden", accounts.length > 0);
+        list.classList.toggle("hidden", !pickMode || !accounts.length);
+        if (!pickMode) { list.innerHTML = ""; return; }
+        list.innerHTML = accounts.map(function (a) {
+          var on = !!pickedPhones[a.phone];
+          return '<button type="button" class="pick' + (on ? " active" : "") +
+            '" aria-pressed="' + (on ? "true" : "false") +
+            '" data-phone="' + esc(a.phone) + '">' + esc(accountTitle(a)) + "</button>";
+        }).join("");
+        var btns = list.querySelectorAll("[data-phone]");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            var phone = this.getAttribute("data-phone");
+            if (pickedPhones[phone]) delete pickedPhones[phone];
+            else pickedPhones[phone] = true;
+            renderPickList();
+          });
+        }
+      }
+
+      /* ---------- poster: actions ---------- */
+      function readPosterConfig() {
+        var message = $("p-message").value.trim();
+        if (!message) return { error: "আগে মেসেজটা লিখুন।" };
+        var groups = parseGroups();
+        if (!groups.length) return { error: "গ্রুপের লিংক / username বসান — প্রতি লাইনে একটা করে।" };
+        var delayRaw = $("p-delay").value.trim();
+        if (!/^\d+$/.test(delayRaw)) return { error: "বিরতি (delay) পুরো সংখ্যায় সেকেন্ডে লিখুন, যেমন 30।" };
+        var delay = parseInt(delayRaw, 10);
+        if (delay < 5) return { error: "বিরতি কমপক্ষে ৫ সেকেন্ড হতে হবে। তার কম দিলে Telegram অ্যাকাউন্ট restrict করে দিতে পারে।" };
+        var t = readTimes();
+        if (t.error) return { error: t.error };
+        var phones = [];
+        if (pickMode) {
+          phones = accounts.filter(function (a) { return pickedPhones[a.phone]; })
+            .map(function (a) { return a.phone; });
+          if (!phones.length) return { error: "কোন অ্যাকাউন্ট থেকে পোস্ট হবে, অন্তত একটা বেছে নিন — অথবা “সব অ্যাকাউন্ট” বেছে নিন।" };
+        }
+        return {
+          body: {
+            message: message,
+            groups: groups,
+            delay_seconds: delay,
+            schedule_times: t.times,
+            account_phones: phones
+          }
+        };
+      }
+
+      function posterAction(path, btn, busyText, okText) {
+        var cfg = readPosterConfig();
+        if (cfg.error) { showMsg("poster-msg", "err", cfg.error); return; }
+        var old = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = busyText;
+        apiPost(path, cfg.body, 60000).then(function (data) {
+          btn.disabled = false;
+          btn.textContent = old;
+          if (data.ok === false) showMsg("poster-msg", "err", errText(data, "কাজটা হয়নি। আবার চেষ্টা করুন।"));
+          else showMsg("poster-msg", "ok", okText);
+          refreshStatus();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = old;
+          showMsg("poster-msg", "err", BACKEND_DOWN);
+        });
+      }
+      $("btn-start").addEventListener("click", function () {
+        posterAction("/api/start", this, "চালু হচ্ছে…", "শিডিউল চালু হয়ে গেছে — নির্ধারিত সময়গুলোতে প্রতিদিন পোস্ট যাবে।");
+      });
+      $("btn-post-now").addEventListener("click", function () {
+        posterAction("/api/post-now", this, "পোস্ট শুরু হচ্ছে…", "পোস্ট শুরু হয়ে গেছে — নিচে অগ্রগতি দেখতে পাবেন।");
+      });
+      $("btn-stop").addEventListener("click", function () {
+        var btn = this;
+        var old = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "বন্ধ করা হচ্ছে…";
+        apiPost("/api/stop", {}, 30000).then(function (data) {
+          btn.disabled = false;
+          btn.textContent = old;
+          if (data.ok === false) showMsg("poster-msg", "err", errText(data, "বন্ধ করা যায়নি।"));
+          else showMsg("poster-msg", "ok", "শিডিউল বন্ধ করে দেওয়া হয়েছে।");
+          refreshStatus();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = old;
+          showMsg("poster-msg", "err", BACKEND_DOWN);
+        });
+      });
+
+      /* ---------- poster: status polling ---------- */
+      function applyConfigOnce(config) {
+        if (prefilledFromConfig || !config) return;
+        prefilledFromConfig = true;
+        if (Array.isArray(config.groups) && config.groups.length && !$("p-groups").value.trim()) {
+          $("p-groups").value = config.groups.join("\n");
+          updateGroupCount();
+        }
+        if (config.delay != null && $("p-delay").value === "30") {
+          $("p-delay").value = String(config.delay);
+        }
+        if (Array.isArray(config.times) && config.times.length) {
+          setTimes(config.times);
+        }
+        if (Array.isArray(config.account_phones) && config.account_phones.length) {
+          pickedPhones = {};
+          config.account_phones.forEach(function (p) { pickedPhones[p] = true; });
+          setPickMode(true);
+        }
+      }
+
+      function renderStatus(data) {
+        var enabled = !!data.enabled;
+        var running = !!data.cycle_running;
+        var pillS = $("pill-schedule");
+        pillS.textContent = enabled ? "শিডিউল: চালু" : "শিডিউল: বন্ধ";
+        pillS.className = "pill " + (enabled ? "on" : "off");
+        var pillC = $("pill-cycle");
+        pillC.textContent = running ? "এখন পোস্ট চলছে" : "পোস্ট চলছে না";
+        pillC.className = "pill" + (running ? " on" : "");
+
+        var sent = Number(data.sent) || 0;
+        var failed = Number(data.failed) || 0;
+        var total = Number(data.total) || 0;
+        $("st-sent").textContent = sent;
+        $("st-failed").textContent = failed;
+        $("st-total").textContent = total;
+        $("st-next").textContent = data.next_slot ? String(data.next_slot) : "—";
+        $("st-current").textContent = data.current ? String(data.current) : "—";
+        var pct = total > 0 ? Math.min(100, Math.round(((sent + failed) / total) * 100)) : 0;
+        $("progress-bar").style.width = pct + "%";
+
+        var lines = Array.isArray(data.log) ? data.log : [];
+        var text = lines.length ? lines.join("\n") : "এখনো কোনো লগ নেই।";
+        if (text !== lastLogText) {
+          lastLogText = text;
+          var logEl = $("log");
+          logEl.textContent = text;
+          logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        if (Array.isArray(data.accounts)) {
+          var before = JSON.stringify(accounts.map(function (a) { return a.phone; }));
+          var after = JSON.stringify(data.accounts.map(function (a) { return a.phone; }));
+          accounts = data.accounts;
+          if (before !== after) renderAccounts();
+          else renderPickList();
+        }
+        applyConfigOnce(data.config);
+      }
+
+      function refreshStatus() {
+        return apiGet("/api/status", 4000).then(renderStatus).catch(function () { /* notice already shown */ });
+      }
+      setInterval(function () {
+        if (activeTab === "poster") refreshStatus();
+      }, 2000);
+
+      /* ---------- init ---------- */
+      updateGroupCount();
+      refreshAccounts();
+    </script>
+  </body>
+</html>
