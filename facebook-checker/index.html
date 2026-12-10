@@ -272,7 +272,7 @@
       <label for="excelFile">Upload Excel file (.xlsx, .xls or .csv)</label>
       <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
       <p class="drop-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>You can also drag &amp; drop the file anywhere on this box.</p>
-      <p class="hint small">Only the UIDs/usernames (in the column headed &ldquo;Username&rdquo; or &ldquo;UID&rdquo;, in any column) will be checked. Every other column in each row &mdash; <strong>B, C, D and beyond</strong> &mdash; will <strong>not</strong> be checked; all of it is kept as that UID&rsquo;s details and comes back in the downloaded file, exactly as in your file. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
+      <p class="hint small">Only the UIDs/usernames (in the column headed &ldquo;Username&rdquo; or &ldquo;UID&rdquo;, in any column) will be checked. Every other column in each row &mdash; <strong>B, C, D and beyond</strong> &mdash; will <strong>not</strong> be checked; all of it is kept as that UID&rsquo;s details and comes back in the downloaded file, exactly as in your file. <strong>One exception: a column headed &ldquo;Cookie&rdquo; / &ldquo;Cookies&rdquo; (or column D when it holds cookies)</strong> is used to check that row&rsquo;s own ID &mdash; each ID is checked with its own row&rsquo;s cookie, automatically, and if a row has no cookie it is checked with the login above (or in public mode). A cookie is <strong>never</strong> shown on this page and <strong>never</strong> put into any downloaded Excel or .txt file. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
       <div class="file-info" id="fileInfo">
         <strong id="fileName"></strong>
         <div class="meta" id="fileMeta"></div>
@@ -298,7 +298,7 @@
       <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
       <button class="link-btn" id="backendRecheck" type="button">Recheck</button>
     </div>
-    <p class="hint small" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python facebook_backend.py</span> — keep that Termux window open. This page finds the backend by itself on the phone on port 5003.</p>
+    <p class="hint small" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python facebook.py</span> — keep that Termux window open. This page finds the backend by itself on the phone on port 5003.</p>
 
     <div class="actions">
       <button class="btn btn-primary" id="startBtn" type="button">Start Check</button>
@@ -374,7 +374,7 @@
     <p class="hint small" id="copyMsg"></p>
   </section>
 
-  <p class="footer-note">If the backend is off or the Termux window is closed, checks will not work — run <span class="mono">python facebook_backend.py</span> again in Termux on the host phone. The page finds it automatically on the phone on port 5003.</p>
+  <p class="footer-note">If the backend is off or the Termux window is closed, checks will not work — run <span class="mono">python facebook.py</span> again in Termux on the host phone. The page finds it automatically on the phone on port 5003.</p>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -385,7 +385,7 @@
   var ta = $("usernames");
   // Backend endpoints are kept internal only — there is no address box on
   // the page. The backend runs on the host phone on port 5003
-  // (python facebook_backend.py in Termux), under two loopback spellings,
+  // (python facebook.py in Termux), under two loopback spellings,
   // so BOTH are kept here and the page automatically uses whichever one
   // actually answers. That mismatch — backend running on one spelling,
   // page looking on another — is what used to make every check come back
@@ -453,6 +453,24 @@
   var importedColCount = 0;
   var importedUserCol = 0; // index of the username column in the uploaded file
   var importedFileName = "";
+  // Per-row cookies: the column headed "Cookie"/"Cookies" (any column),
+  // or column D when its cells look like session cookies. Each row's
+  // cookie checks only that row's own UID — it is never shown on the
+  // page and never written into any download.
+  var importedCookieCol = -1; // index of the cookie column, or -1
+  var importedCookieByUser = {}; // lowercase username -> that row's cookie string
+  var importedCookieCount = 0;
+  function looksLikeCookie(v){
+    // A Facebook session cookie string: "c_user=...; xs=...; sb=...".
+    // Either it names a known Facebook cookie, or it is a run of
+    // name=value pairs separated by ";".
+    if(v === null || v === undefined) return false;
+    var s = String(v).trim();
+    if(s.length < 8 || s.indexOf("=") === -1) return false;
+    if(/(^|;\s*)(c_user|xs|sb|datr|fr|wd|m_pixel|sessionid)=/i.test(s)) return true;
+    return s.indexOf(";") !== -1;
+  }
+  var COOKIE_HEADERS = ["cookie","cookies","fb cookie","fb cookies","facebook cookie","facebook cookies","session cookie","session cookies","cookie string","cookies string"];
 
   function parseUsernames(){
     var seen = {}, out = [];
@@ -520,17 +538,26 @@
   function exportWidth(){
     return Math.max(importedColCount, importedHeaders ? importedHeaders.length : 0, 1);
   }
+  function exportColIndexes(){
+    // Every column that may go into a download — the cookie column is
+    // NEVER exported: a cookie works like a password, so it must not
+    // end up in any Excel or .txt file, even though the other columns do.
+    var out = [], w = exportWidth();
+    for(var c = 0; c < w; c++){ if(c !== importedCookieCol) out.push(c); }
+    return out;
+  }
   function columnNames(){
     // The name of every column that will come back in the downloads.
-    var names = [], w = exportWidth();
-    for(var c = 0; c < w; c++){
+    var names = [];
+    exportColIndexes().forEach(function(c){
       var h = importedHeaders && importedHeaders[c] !== undefined && importedHeaders[c] !== null ? String(importedHeaders[c]).trim() : "";
       names.push(h || (c === importedUserCol ? "Username" : "Column " + colLetter(c)));
-    }
+    });
     return names;
   }
   function applyImportedRows(allRows, fileName){
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = fileName || "";
+    importedCookieCol = -1; importedCookieByUser = {}; importedCookieCount = 0;
     var start = 0;
     if(allRows.length && isHeaderRow(allRows[0])){
       importedHeaders = allRows[0].slice();
@@ -538,7 +565,24 @@
       if(uc > -1) importedUserCol = uc;
       start = 1;
     }
-    var names = [], seen = {}, emptySkipped = 0, dupRows = 0;
+    // Find the cookie column: a header of "Cookie"/"Cookies" wins;
+    // otherwise column D (4th column) holds the cookies when its
+    // cells look like session cookie strings.
+    var cookieCol = -1;
+    if(importedHeaders){
+      for(var cc = 0; cc < importedHeaders.length; cc++){
+        if(COOKIE_HEADERS.indexOf(headerWord(importedHeaders[cc])) > -1){ cookieCol = cc; break; }
+      }
+    }
+    if(cookieCol < 0 && importedUserCol !== 3){
+      for(var si = start; si < allRows.length; si++){
+        var srow = allRows[si] || [];
+        if(srow.length > 3 && looksLikeCookie(srow[3])){ cookieCol = 3; break; }
+      }
+    }
+    if(cookieCol === importedUserCol) cookieCol = -1; // one column cannot be both the UID and the cookie
+    importedCookieCol = cookieCol;
+    var names = [], seen = {}, emptySkipped = 0, dupRows = 0, cookieRows = 0;
     for(var i = start; i < allRows.length; i++){
       var row = allRows[i] || [];
       if(row.length > importedColCount) importedColCount = row.length;
@@ -548,11 +592,19 @@
       // rowNo = the exact row number in the uploaded file (header counts as row 1,
       // so the first data row is row 2). It never changes, even after a retry.
       importedRowsAll.push({ key: key, row: row.slice(), rowNo: i + 1 }); // every row kept, duplicates included
+      if(cookieCol > -1){
+        var cv = row[cookieCol] === null || row[cookieCol] === undefined ? "" : String(row[cookieCol]).trim();
+        if(cv){
+          cookieRows++;
+          if(!importedCookieByUser[key]) importedCookieByUser[key] = cv;
+        }
+      }
       if(seen[key]){ dupRows++; continue; } // checked once, but all of its rows stay for the download
       seen[key] = 1;
       importedRowByUser[key] = row.slice();
       names.push(u);
     }
+    importedCookieCount = cookieRows;
     if(importedHeaders && importedHeaders.length > importedColCount) importedColCount = importedHeaders.length;
     if(!names.length){
       clearImported(false);
@@ -566,14 +618,17 @@
       importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " kept (A" + (importedColCount > 1 ? "\u2013" + colLetter(importedColCount - 1) : "") + ") with all their details" +
       (dupRows ? " · " + dupRows + " extra row" + (dupRows === 1 ? "" : "s") + " for UIDs/usernames that appear more than once (kept for the download, checked once)" : "") +
       (emptySkipped ? " · " + emptySkipped + " empty rows skipped" : "") +
-      ". Only column " + colLetter(importedUserCol) + " will be checked; every column comes back in the download.";
+      (importedCookieCount ? " · " + importedCookieCount + " row" + (importedCookieCount === 1 ? " has" : "s have") + " its own cookie in column " + colLetter(importedCookieCol) + " — each of those IDs will be checked with its own cookie, and the cookies are never put into any download" : "") +
+      ". Only column " + colLetter(importedUserCol) + " will be checked; every column except the cookie column comes back in the download.";
     $("fileCols").textContent = "Columns kept from your file: " + columnNames().join(" · ");
     $("fileInfo").classList.add("show");
     showNotice("ok", "File loaded: " + names.length + " UIDs/usernames from column " + colLetter(importedUserCol) + " are ready, and every row and all " + importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " from " + (fileName || "the file") + " are kept. Press Start Check — after the check, download the LIVE Excel or the Excel with all results except SUSPENDED from the Results section; the rows in those files include all of the original details from every column, and SUSPENDED UIDs/usernames are never put into an Excel file." +
+      (importedCookieCount ? " " + importedCookieCount + " row" + (importedCookieCount === 1 ? " has" : "s have") + " its own cookie in column " + colLetter(importedCookieCol) + ", so each of those IDs will be checked with its own cookie automatically; rows without a cookie use the login above (or public mode). Cookies are never shown on this page and never included in any download." : "") +
       (importedColCount <= 1 ? " Note: only one column was found in this file, so there are no B/C/D details to include — if your file has details in other columns, make sure they are on the same sheet as the usernames." : ""));
   }
   function clearImported(clearList){
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = "";
+    importedCookieCol = -1; importedCookieByUser = {}; importedCookieCount = 0;
     var fi = $("excelFile"); if(fi) fi.value = "";
     $("fileInfo").classList.remove("show");
     $("fileName").textContent = ""; $("fileMeta").textContent = ""; $("fileCols").textContent = "";
@@ -760,7 +815,7 @@
       txt.textContent = "Backend: Connected" + via + " — ready to check.";
     } else if(state === "bad"){
       pill.classList.add("bad");
-      txt.textContent = "Backend: Not reachable — on the host phone, open Termux, run python facebook_backend.py, then tap Recheck.";
+      txt.textContent = "Backend: Not reachable — on the host phone, open Termux, run python facebook.py, then tap Recheck.";
     } else {
       txt.textContent = "Backend: checking…";
     }
@@ -803,7 +858,31 @@
       });
     });
   }
-  function checkViaBackend(username){
+  function checkViaBackend(username, cookies){
+    // With a per-row cookie (from the Excel file's cookie column), the
+    // check is a POST carrying that row's cookie, used for this one UID
+    // only — the cookie never goes in a URL, is never saved by the page,
+    // and the backend never saves or returns it. If that POST fails
+    // (e.g. the backend on the phone is still the older one without
+    // POST /check), fall back to the normal check instead of failing
+    // the row outright. Without a cookie, the normal GET check runs.
+    if(cookies){
+      var base = backendBase || BACKEND_BASES[0];
+      return postJSON(base + "/check", { uid: username, cookies: cookies }, 20000).then(function(res){
+        return res.text().then(function(text){
+          var d = {}; try { d = JSON.parse(text); } catch(e){}
+          if(!res.ok) throw new Error((d && d.error) || ("HTTP " + res.status));
+          backendBase = base;
+          setBackendStatus("ok");
+          return normalizeStatus(d.status || "");
+        });
+      }).catch(function(){
+        return checkViaBackendPublic(username);
+      });
+    }
+    return checkViaBackendPublic(username);
+  }
+  function checkViaBackendPublic(username){
     // Use the base that answered last time; if it fails at the network
     // level, rediscover the backend across every known port/spelling
     // before giving up and reporting ERROR.
@@ -883,7 +962,7 @@
     if(!src) return "";
     var parts = [];
     for(var c = 0; c < src.length; c++){
-      if(c === importedUserCol) continue;
+      if(c === importedUserCol || c === importedCookieCol) continue; // never show a cookie, even in details
       var v = src[c] === null || src[c] === undefined ? "" : String(src[c]).trim();
       if(!v) continue;
       var h = importedHeaders && importedHeaders[c] !== undefined && importedHeaders[c] !== null ? String(importedHeaders[c]).trim() : "";
@@ -1041,7 +1120,7 @@
       $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
       if(backendFailed === names.length && names.length){
         setBackendStatus("bad");
-        showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5003 and found nothing answering. Make sure python facebook_backend.py is running in Termux on the host phone (keep the Termux window open), then tap Recheck above and press Start Check again.");
+        showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5003 and found nothing answering. Make sure python facebook.py is running in Termux on the host phone (keep the Termux window open), then tap Recheck above and press Start Check again.");
       } else if(!stopFlag && counts.LIVE > 0){
         showNotice("ok finished-note", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + ", and \u2018Download Excel \u2014 all except SUSPENDED (.xlsx)\u2019 gives every checked row except the SUSPENDED ones" + (importedFileName ? " with its details" : "") + " and its status. SUSPENDED UIDs/usernames stay on this page only \u2014 they are not in any Excel file.");
       }
@@ -1055,7 +1134,7 @@
       var u = names[i];
       $("nowText").innerHTML = "Checking " + (i + 1) + " of " + names.length + ": <strong>@" + u + "</strong>";
       var fn = checkViaBackend;
-      return fn(u).then(function(status){
+      return fn(u, importedCookieByUser[u.toLowerCase()] || "").then(function(status){
         if(status === "ERROR") backendFailed++;
         // seq is fixed forever at this moment: it is the number shown on the
         // page and the position this username keeps through filters, searches,
@@ -1127,7 +1206,7 @@
       var keepRows = rowNosForUser(u);
       $("nowText").innerHTML = "Re-checking " + (k + 1) + " of " + total + ": <strong>@" + u + "</strong> — stays at No. " + keepNo + (keepRows.length ? ", file row " + keepRows.join(", ") : "");
       var fn = checkViaBackend;
-      return fn(u).then(function(status){
+      return fn(u, importedCookieByUser[u.toLowerCase()] || "").then(function(status){
         if(results[idx].status !== status) changed++;
         results[idx].status = status; // in place — same index, same seq, same file row
         recomputeCounts();
@@ -1181,8 +1260,8 @@
           var key = r.username.toLowerCase(), wrote = false;
           importedRowsAll.forEach(function(entry){
             if(entry.key !== key) return;
-            var cells = [], width = exportWidth();
-            for(var i = 0; i < width; i++) cells.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
+            var cells = [];
+            exportColIndexes().forEach(function(i){ cells.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : ""); });
             lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + r.status + "\thttps://www.facebook.com/" + r.username + "\t" + entry.rowNo);
             wrote = true;
           });
@@ -1234,16 +1313,18 @@
         var status = statusByKey[entry.key];
         if(!wanted(status)) return; // not checked, or filtered out of this export
         var row = [];
-        for(var i = 0; i < width; i++) row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
+        exportColIndexes().forEach(function(i){ row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : ""); });
         row.push(entry.rowNo); row.push(status); row.push("https://www.facebook.com/" + (nameByKey[entry.key] || entry.key));
         aoa.push(row);
       });
       // Usernames typed by hand (not in the file) keep their seq order, after the file rows.
       sortedResults().forEach(function(r){
         if(inFile[r.username.toLowerCase()] || !wanted(r.status)) return;
+        var cols = exportColIndexes();
         var row = [];
-        for(var j = 0; j < width; j++) row.push("");
-        row[importedUserCol] = r.username;
+        cols.forEach(function(){ row.push(""); });
+        var pos = cols.indexOf(importedUserCol);
+        if(pos > -1) row[pos] = r.username;
         row.push(r.seq || ""); row.push(r.status); row.push("https://www.facebook.com/" + r.username);
         aoa.push(row);
       });
@@ -1421,7 +1502,7 @@
   $("loginBtn").addEventListener("click", function(){
     var cookies = cookieBox.value.trim();
     if(!cookies){ setLoginMsg("Paste your session cookies first."); return; }
-    if(!backendBase){ setLoginMsg("The backend is not reachable — start python facebook_backend.py in Termux first."); return; }
+    if(!backendBase){ setLoginMsg("The backend is not reachable — start python facebook.py in Termux first."); return; }
     setLoginMsg("Logging in…");
     postJSON(backendBase + "/api/login", { cookies: cookies }, 25000).then(function(res){
       return res.text().then(function(text){

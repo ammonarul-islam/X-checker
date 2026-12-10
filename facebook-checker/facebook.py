@@ -20,11 +20,16 @@
 #     "Error Facebook" page = NOT_FOUND.
 #
 # Install: pip install flask requests
-# Run: python facebook_backend.py  -> http://localhost:5003
-# Termux: python facebook_backend.py  (separate session from the
+# Run: python facebook.py  -> http://localhost:5003
+# Termux: python facebook.py  (separate session from the
 # other backends; this one is port 5003, so it never clashes with
 # backend.py / backend1.py on 5000, the Telegram backend on 5001,
 # or the TikTok backend on 5002).
+#
+# Per-row cookies (from the website's Excel upload): a row's own
+# cookie can be sent with that row's check (POST /check with
+# {"uid": ..., "cookies": ...}) and is used only for that one
+# check — it is never saved, never logged and never returned.
 #
 # Session storage: facebook_session.json next to this script:
 #   {"cookies": "...", "username": "...", "uid": "...", "saved_at": "..."}
@@ -438,6 +443,40 @@ def check_facebook_uid(value):
     return check_facebook(value)
 
 
+def check_facebook_with_cookies(uid, cookies):
+    """Check one UID with that row's own cookies (from the Excel
+    file's cookie column), instead of the single logged-in session.
+
+    The cookie is used for this one check only and is never saved.
+    - viewable -> LIVE; Error Facebook -> NOT_FOUND.
+    - Not viewable (login/shell, confirmed twice) cannot by itself
+      tell a banned account from a dead/expired cookie, so the UID
+      is cross-checked in public mode first: public LIVE -> LIVE
+      (the cookie looks expired), public SUSPENDED/NOT_FOUND ->
+      that verdict, public UNKNOWN -> UNKNOWN. A dead cookie must
+      never turn a live account into SUSPENDED.
+    - No verdict from the cookie fetch -> public check."""
+    cookies = _normalize_cookies(cookies)
+    if not cookies:
+        return check_facebook_uid(uid)
+    uid = str(uid).strip().lstrip("@")
+    state = _facebook_mobile_profile_state(uid, cookies=cookies)
+    if state == "viewable":
+        return "LIVE", "m.facebook (row cookie): profile viewable"
+    if state == "error":
+        return "NOT_FOUND", "m.facebook (row cookie): Error Facebook"
+    if state in {"login", "shell"}:
+        if _facebook_mobile_profile_state(uid, cookies=cookies) in {"login", "shell"}:
+            pub_status, pub_detail = check_facebook(uid)
+            if pub_status == "LIVE":
+                return "LIVE", "public check: LIVE (row cookie looks expired)"
+            if pub_status in {"SUSPENDED", "NOT_FOUND"}:
+                return pub_status, pub_detail
+            return "UNKNOWN", "row cookie not viewable and public check undecided"
+        return "UNKNOWN", "m.facebook (row cookie): profile state unclear"
+    return check_facebook(uid)
+
+
 # ---------------- Login validation ----------------
 
 def _profile_display_name(uid, cookies):
@@ -498,7 +537,7 @@ def home():
                     "logged_in": bool(FB_COOKIES),
                     "username": SESSION.get("username") if SESSION else None,
                     "uid": SESSION.get("uid") if SESSION else None,
-                    "endpoints": ["/check?uid=<uid-or-username>", "/check-batch (POST)",
+                    "endpoints": ["/check?uid=<uid-or-username>", "/check (POST, {\"uid\": ..., \"cookies\": ...} for a per-row cookie)", "/check-batch (POST)",
                                   "/api/login (POST)", "/api/session", "/api/logout (POST)",
                                   "/api/status"]})
 
@@ -549,8 +588,23 @@ def api_logout():
     return jsonify({"ok": True, "logged_in": False, "mode": "public"})
 
 
-@app.route("/check", methods=["GET", "OPTIONS"])
+@app.route("/check", methods=["GET", "POST", "OPTIONS"])
 def check_single():
+    if request.method == "POST":
+        # Per-row cookie check: {"uid": "4", "cookies": "c_user=...; xs=..."}
+        # The cookie is used for this one check only — never saved,
+        # never logged, never returned.
+        data = request.get_json(silent=True) or {}
+        value = str(data.get("uid") or data.get("username") or "").strip().lstrip("@")
+        if not value:
+            return jsonify({"error": "uid missing, send {\"uid\": \"4\"}"}), 400
+        cookies = _normalize_cookies(data.get("cookies") or "")
+        if cookies:
+            status, detail = check_facebook_with_cookies(value, cookies)
+        else:
+            status, detail = check_facebook_uid(value)
+        return jsonify({"uid": value, "username": value, "status": status,
+                        "detail": detail, "mode": _mode()})
     value = (request.args.get("uid") or request.args.get("username") or "").strip().lstrip("@")
     if not value:
         return jsonify({"error": "uid missing, use /check?uid=4"}), 400
@@ -562,20 +616,38 @@ def check_single():
 @app.route("/check-batch", methods=["POST", "OPTIONS"])
 def check_batch():
     data = request.get_json(silent=True) or {}
-    values = data.get("uids") or data.get("usernames") or []
-    values = [str(u).strip().lstrip("@") for u in values if str(u).strip()]
-    if not values:
+    values = data.get("uids") or data.get("usernames") or data.get("items") or []
+    # Each item is a plain UID string, or {"uid": ..., "cookies": ...}
+    # for a per-row cookie check of just that UID.
+    jobs = []
+    for u in values:
+        if isinstance(u, dict):
+            uid = str(u.get("uid") or u.get("username") or "").strip().lstrip("@")
+            cookies = _normalize_cookies(u.get("cookies") or "")
+            if uid:
+                jobs.append((uid, cookies))
+        elif str(u).strip():
+            jobs.append((str(u).strip().lstrip("@"), ""))
+    if not jobs:
         return jsonify({"error": "uids list missing, send {\"uids\": [\"4\", \"5\"]}"}), 400
     # No delay between checks: each check starts as soon as a worker
     # is free (5 concurrent) and takes only as long as that check
     # itself takes. Nothing here is bound to a clock.
-    def _one(u):
-        status, detail = check_facebook_uid(u)
+    def _one(job):
+        u, cookies = job
+        try:
+            if cookies:
+                status, detail = check_facebook_with_cookies(u, cookies)
+            else:
+                status, detail = check_facebook_uid(u)
+        except Exception as e:
+            # One row's failure must never fail the batch.
+            status, detail = "ERROR", str(e)
         return {"uid": u, "username": u, "status": status, "detail": detail,
                 "mode": _mode()}
 
     with ThreadPoolExecutor(max_workers=5) as pool:
-        results = list(pool.map(_one, values))
+        results = list(pool.map(_one, jobs))
     summary = {k: sum(1 for r in results if r["status"] == k)
                for k in ["LIVE", "SUSPENDED", "NOT_FOUND", "UNKNOWN", "ERROR"]}
     return jsonify({"results": results, "summary": summary,
