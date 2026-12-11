@@ -347,7 +347,7 @@
 
     <div class="actions">
       <button class="btn btn-primary" id="liveExcelBtn" type="button" disabled>Download LIVE Excel (.xlsx)</button>
-      <button class="btn btn-quiet" id="liveSuspExcelBtn" type="button" disabled>Download Excel — LIVE + SUSPENDED (.xlsx)</button>
+      <button class="btn btn-quiet" id="allExcelBtn" type="button" disabled>Download Excel — All results (.xlsx)</button>
     </div>
     <div class="actions">
       <button class="btn btn-retry" id="retryBtn" type="button" disabled>Retry UNKNOWN &amp; ERROR (0)</button>
@@ -360,7 +360,7 @@
     <div class="actions">
       <button class="btn btn-quiet" id="clearResultsBtn" type="button" disabled>Clear results</button>
     </div>
-    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The <strong>LIVE + SUSPENDED</strong> Excel has the same layout plus one Status column — each row says LIVE or SUSPENDED, so the two can be told apart — and holds both the LIVE and the SUSPENDED usernames. SUSPENDED usernames appear only in that download — they are never in the LIVE-only Excel or the .txt file. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
+    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The <strong>All results</strong> Excel has the same layout plus one Status column and holds every checked username, whatever its status — LIVE, SUSPENDED, NOT FOUND, UNKNOWN or ERROR. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
     <p class="hint small" id="copyMsg"></p>
   </section>
 
@@ -560,7 +560,7 @@
       ". Only column " + colLetter(importedUserCol) + " will be checked; every column comes back in the download.";
     $("fileCols").textContent = "Columns kept from your file: " + columnNames().join(" · ");
     $("fileInfo").classList.add("show");
-    showNotice("ok", "File loaded: " + names.length + " usernames from column " + colLetter(importedUserCol) + " are ready, and every row and all " + importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " from " + (fileName || "the file") + " are kept. Press Start Check — after the check, download the LIVE Excel or the LIVE + SUSPENDED Excel from the Results section; the rows in those files include all of the original details from every column, and SUSPENDED usernames are only in the LIVE + SUSPENDED Excel." +
+    showNotice("ok", "File loaded: " + names.length + " usernames from column " + colLetter(importedUserCol) + " are ready, and every row and all " + importedColCount + " column" + (importedColCount === 1 ? "" : "s") + " from " + (fileName || "the file") + " are kept. Press Start Check — after the check, download the LIVE Excel or the All results Excel from the Results section; the rows in those files include all of the original details from every column, and the All results Excel holds every checked username, whatever its status." +
       (importedColCount <= 1 ? " Note: only one column was found in this file, so there are no B/C/D details to include — if your file has details in other columns, make sure they are on the same sheet as the usernames." : ""));
   }
   function clearImported(clearList){
@@ -972,7 +972,7 @@
     }
     var has = results.length > 0;
     $("downloadBtn").disabled = !has;
-    $("liveSuspExcelBtn").disabled = (counts.LIVE + counts.SUSPENDED) === 0;
+    $("allExcelBtn").disabled = !has;
     $("clearResultsBtn").disabled = !has;
     $("copyLiveBtn").disabled = counts.LIVE === 0;
     $("liveExcelBtn").disabled = counts.LIVE === 0;
@@ -1147,7 +1147,7 @@
         setBackendStatus("bad");
         showNotice("error", "No check could reach the backend, so everything came back ERROR. The page looked for it on this phone on port 5000 and port 1000 and through the public tunnel link, and found nothing answering. Make sure python backend.py and the tunnel are running in Termux on the host phone (keep the Termux windows open), then tap Recheck above and press Start Check again. Friends do not need to run anything — the backend only needs to be running on the host phone.");
       } else if(!stopFlag && counts.LIVE > 0){
-        showNotice("ok finished-note", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + " and \u2018Download Excel \u2014 LIVE + SUSPENDED (.xlsx)\u2019 gives the LIVE and SUSPENDED rows in the same layout plus a Status column" + (importedFileName ? ", with all of their original details from " + importedFileName : "") + ".");
+        showNotice("ok finished-note", "Check finished — " + counts.LIVE + " LIVE found. In the Results section, \u2018Download LIVE Excel (.xlsx)\u2019 gives the LIVE rows" + (importedFileName ? " with all of their original details from " + importedFileName : "") + " and \u2018Download Excel \u2014 All results (.xlsx)\u2019 gives every checked row, whatever its status, in the same layout plus a Status column" + (importedFileName ? ", with all of their original details from " + importedFileName : "") + ".");
       } else if(modeSel.value==="browser" && counts.UNKNOWN === names.length && names.length){
         showNotice("warn", "Everything came back UNKNOWN — when checking directly from the browser, X usually blocks it (CORS / login wall). Use the Backend API method instead.");
       }
@@ -1311,36 +1311,37 @@
     return out;
   }
   function buildExportAoa(kind){
-    // kind: "live" (LIVE rows only) or "liveSuspended" (LIVE + SUSPENDED
-    // rows — the LIVE layout plus a Status column, so the two can be
-    // told apart). The LIVE and LIVE + SUSPENDED exports share one code
-    // path, so their layouts cannot drift apart.
+    // kind: "live" (LIVE rows only) or "all" (every checked row,
+    // whatever its status — the LIVE layout plus a Status column, so
+    // each row's status is written in the file). The LIVE and All
+    // results exports share one code path, so their layouts cannot
+    // drift apart.
     // ORDER GUARANTEE — the heart of the retry rule:
     // With an uploaded file, rows are emitted by walking importedRowsAll in
     // its stored order, which is the file's original order, and looking the
     // status up by username. The results array's order is never used for
     // file rows, so no check, re-check or retry can ever move a username
-    // to a different row. The LIVE and LIVE + SUSPENDED exports have no
+    // to a different row. The LIVE and All results exports have no
     // header row at all — their first row is data — and drop the
     // "Original Row" and "Profile URL" columns. The LIVE export also
-    // drops "Status"; the LIVE + SUSPENDED export keeps one Status
-    // column (LIVE or SUSPENDED, written per row) so the two can be
-    // told apart. Both keep only the original details and the Created
-    // date last.
-    // Without a file, rows are emitted in seq order. The LIVE and
-    // LIVE + SUSPENDED exports drop the "No." column and have no header
-    // row there too: LIVE rows are just [username, Created]; LIVE +
-    // SUSPENDED rows are [username, Status, Created].
+    // drops "Status"; the All results export keeps one Status column
+    // (the row's actual status, written per row). Both keep only the
+    // original details and the Created date last.
+    // Without a file, rows are emitted in seq order. The LIVE and All
+    // results exports drop the "No." column and have no header row
+    // there too: LIVE rows are just [username, Created]; All results
+    // rows are [username, Status, Created].
     var statusByKey = {}, createdByKey = {};
     sortedResults().forEach(function(r){
       statusByKey[r.username.toLowerCase()] = r.status;
       createdByKey[r.username.toLowerCase()] = formatCreated(r);
     });
-    // Excel rule: SUSPENDED usernames appear ONLY in the LIVE + SUSPENDED
-    // export. The LIVE file holds LIVE rows only.
+    // Excel rule: the LIVE file holds LIVE rows only; the All results
+    // file holds every checked row, whatever its status. File rows that
+    // were never checked (no status) stay out of both.
     function wanted(status){
       if(kind === "live") return status === "LIVE";
-      if(kind === "liveSuspended") return status === "LIVE" || status === "SUSPENDED";
+      if(kind === "all") return !!status;
       return false;
     }
     var aoa = [];
@@ -1353,7 +1354,7 @@
         if(!wanted(status)) return; // not checked, or filtered out of this export
         var row = [];
         for(var i = 0; i < width; i++) row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
-        if(kind === "liveSuspended"){ row.push(status); row.push(createdByKey[entry.key] || "—"); }
+        if(kind === "all"){ row.push(status); row.push(createdByKey[entry.key] || "—"); }
         else { row.push(createdByKey[entry.key] || "—"); }
         aoa.push(row);
       });
@@ -1363,16 +1364,16 @@
         var row = [];
         for(var j = 0; j < width; j++) row.push("");
         row[importedUserCol] = r.username;
-        if(kind === "liveSuspended"){ row.push(r.status); row.push(formatCreated(r)); }
+        if(kind === "all"){ row.push(r.status); row.push(formatCreated(r)); }
         else { row.push(formatCreated(r)); }
         aoa.push(row);
       });
     } else {
-      // No header row in the LIVE and LIVE + SUSPENDED exports — their
+      // No header row in the LIVE and All results exports — their
       // first row is data.
       sortedResults().forEach(function(r){
         if(!wanted(r.status)) return;
-        var rr = kind === "liveSuspended" ? [r.username, r.status, formatCreated(r)] : [r.username, formatCreated(r)]; aoa.push(rr);
+        var rr = kind === "all" ? [r.username, r.status, formatCreated(r)] : [r.username, formatCreated(r)]; aoa.push(rr);
       });
     }
     return aoa;
@@ -1461,11 +1462,11 @@
       "There are no LIVE usernames to export.",
       function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
-  $("liveSuspExcelBtn").addEventListener("click", function(){
-    var aoa = buildExportAoa("liveSuspended");
-    downloadAoa(aoa, "x_live_suspended_results", "LIVE + SUSPENDED",
-      "There are no LIVE or SUSPENDED usernames to export.",
-      function(name){ return aoa.length + " LIVE + SUSPENDED rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", its status and the creation date as its last column." : ", each with its status and the creation date as its last column."); }, 0);
+  $("allExcelBtn").addEventListener("click", function(){
+    var aoa = buildExportAoa("all");
+    downloadAoa(aoa, "x_all_results", "All results",
+      "There are no checked usernames to export.",
+      function(name){ return aoa.length + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", its status and the creation date as its last column." : ", each with its status and the creation date as its last column."); }, 0);
   });
   $("downloadBtn").addEventListener("click", function(){
     triggerDownload(new Blob([buildTxt()], { type: "text/plain;charset=utf-8" }), "x_check_results.txt");
