@@ -911,6 +911,15 @@ def cleanup_stories(db):
 def create_story():
     db = get_db()
     cleanup_stories(db)
+    # One story per user per day (Asia/Dhaka calendar day, UTC+6).
+    dhaka_midnight = ((now() + 6 * 3600) // 86400) * 86400 - 6 * 3600
+    posted_today = db.execute(
+        "SELECT COUNT(*) AS c FROM stories "
+        "WHERE user_id = ? AND created_at >= ?",
+        (g.user["id"], dhaka_midnight),
+    ).fetchone()["c"]
+    if posted_today >= 1:
+        return err("You can post one story per day. Try again tomorrow.")
     media = (
         request.files.get("file")
         or request.files.get("image")
