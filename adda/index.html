@@ -203,8 +203,13 @@
     display: inline-flex; align-items: center; justify-content: center; padding: 0;
   }
   #storyClose svg { width: 26px; height: 26px; fill: currentColor; }
-  .story-img-wrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #storyImg { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .story-img-wrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  #storyImg, #storyVideo { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #storyVideo { width: 100%; height: 100%; background: #000; }
+  .story-error {
+    position: absolute; left: 16px; right: 16px; top: 45%; text-align: center;
+    color: #fff; font-size: 15px;
+  }
   .story-tap { position: absolute; top: 100px; bottom: 0; width: 35%; border: 0; background: transparent; padding: 0; }
   .story-tap.prev { left: 0; }
   .story-tap.next { right: 0; }
@@ -559,12 +564,16 @@
         <svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
       </button>
     </div>
-    <div class="story-img-wrap"><img id="storyImg" alt="Story" /></div>
+    <div class="story-img-wrap">
+      <img id="storyImg" alt="Story" />
+      <video id="storyVideo" class="hidden" playsinline preload="auto"></video>
+      <div class="story-error hidden" id="storyError"></div>
+    </div>
     <button class="story-tap prev" id="storyPrev" aria-label="Previous story"></button>
     <button class="story-tap next" id="storyNext" aria-label="Next story"></button>
   </div>
 </div>
-<input type="file" id="storyInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" />
+<input type="file" id="storyInput" accept="image/*,video/*" class="hidden" />
 
 <script>
 "use strict";
@@ -1157,21 +1166,43 @@ $("storyInput").addEventListener("change", function () {
   var file = this.files[0];
   this.value = "";
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
+  var ext = (file.name.split(".").pop() || "").toLowerCase();
+  var isVideo = /^video\//.test(file.type || "") ||
+    ["mp4", "webm", "mov", "m4v", "3gp"].indexOf(ext) !== -1;
+  var isImage = /^image\//.test(file.type || "") ||
+    ["jpg", "jpeg", "png", "gif", "webp"].indexOf(ext) !== -1;
+  if (!isVideo && !isImage) {
+    alert("Please choose a picture or a video for your story.");
+    return;
+  }
+  if (isVideo && file.size > 20 * 1024 * 1024) {
+    alert("Video is too large. The limit is 20 MB.");
+    return;
+  }
+  if (!isVideo && file.size > 10 * 1024 * 1024) {
     alert("Picture is too large. The limit is 10 MB.");
     return;
   }
   var fd = new FormData();
-  fd.append("image", file);
+  fd.append("file", file);
   api("/api/stories", { method: "POST", formData: fd })
     .then(function () { storiesSig = ""; return loadStories(true); })
     .catch(function (e) { alert(e.message); });
 });
 
-// Story viewer: tap right/left (or wait 5s) to move through stories.
+// Story viewer: pictures show for 5s; videos play to their end.
+// Tap right/left to move through stories.
 var viewerGroup = 0;
 var viewerIndex = 0;
 var viewerTimer = null;
+var viewerGen = 0; // bumped per render so stale video events are ignored
+function stopStoryVideo() {
+  var v = $("storyVideo");
+  try { v.pause(); } catch (e) { /* ignore */ }
+  v.removeAttribute("src");
+  try { v.load(); } catch (e) { /* ignore */ }
+  v.classList.add("hidden");
+}
 function openStoryViewer(username) {
   var idx = -1;
   storiesCache.forEach(function (g, i) {
@@ -1184,8 +1215,11 @@ function openStoryViewer(username) {
   renderStory();
 }
 function closeStoryViewer() {
+  viewerGen++;
   $("storyOverlay").classList.add("hidden");
   if (viewerTimer) { clearTimeout(viewerTimer); viewerTimer = null; }
+  stopStoryVideo();
+  $("storyError").classList.add("hidden");
   storiesSig = "";  // re-render rings so seen state shows
   renderStoriesRows();
 }
@@ -1194,23 +1228,91 @@ function renderStory() {
   if (!group) { closeStoryViewer(); return; }
   var story = group.stories[viewerIndex];
   if (!story) { closeStoryViewer(); return; }
+  var gen = ++viewerGen;
   markStorySeen(story.id);
   $("storyAvatar").innerHTML = avatarHtml(group.user, "small");
   $("storyName").textContent = group.user.id === me.id ? "Your story" : group.user.display_name;
   var ago = fmtTime(story.created_at);
   $("storyTime").textContent = ago === "now" ? "Just now" : ago + " ago";
-  $("storyImg").src = fileUrl(story.image_url);
   $("storyProgress").innerHTML = group.stories.map(function (_s, i) {
     return '<span class="seg' + (i < viewerIndex ? " done" : "") + '"><i></i></span>';
   }).join("");
   var segs = $("storyProgress").querySelectorAll(".seg");
-  if (viewerTimer) clearTimeout(viewerTimer);
-  requestAnimationFrame(function () {
+  var segFill = segs[viewerIndex] ? segs[viewerIndex].querySelector("i") : null;
+  if (viewerTimer) { clearTimeout(viewerTimer); viewerTimer = null; }
+  $("storyError").classList.add("hidden");
+  var url = fileUrl(story.media_url || story.image_url);
+  if (story.media_type === "video") {
+    $("storyImg").classList.add("hidden");
+    var v = $("storyVideo");
+    v.classList.remove("hidden");
+    if (segFill) { segFill.style.transition = "none"; segFill.style.width = "0"; }
+    var advanced = false;
+    var watchdog = null;
+    function clearWatchdog() {
+      if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+    }
+    function advance() {
+      if (advanced || gen !== viewerGen) return;
+      advanced = true;
+      clearWatchdog();
+      nextStory();
+    }
+    function fail() {
+      if (advanced || gen !== viewerGen) return;
+      advanced = true;
+      clearWatchdog();
+      var errBox = $("storyError");
+      errBox.textContent = "This video could not be played.";
+      errBox.classList.remove("hidden");
+      viewerTimer = setTimeout(function () {
+        if (gen === viewerGen) nextStory();
+      }, 1500);
+    }
+    v.onended = advance;
+    v.onerror = fail;
+    v.oncanplay = clearWatchdog;
+    v.onplaying = clearWatchdog;
+    // Watchdog: never get stuck on a video that will not load.
+    watchdog = setTimeout(function () {
+      if (gen === viewerGen && v.readyState < 2) fail();
+    }, 30000);
+    function tick() {
+      if (gen !== viewerGen || advanced) return;
+      if (segFill && v.duration && isFinite(v.duration) && v.duration > 0) {
+        segFill.style.width =
+          Math.min(100, (v.currentTime / v.duration) * 100) + "%";
+      }
+      if (!v.ended) requestAnimationFrame(tick);
+    }
+    try { v.pause(); } catch (e) { /* ignore */ }
+    v.muted = false;
+    v.src = url;
+    requestAnimationFrame(tick);
+    var playPromise = v.play();
+    if (playPromise && playPromise.catch) {
+      playPromise.catch(function () {
+        if (gen !== viewerGen || advanced) return;
+        // Autoplay with sound blocked: play muted rather than get stuck.
+        v.muted = true;
+        var retry = v.play();
+        if (retry && retry.catch) retry.catch(fail);
+      });
+    }
+  } else {
+    stopStoryVideo();
+    var img = $("storyImg");
+    img.classList.remove("hidden");
+    img.src = url;
     requestAnimationFrame(function () {
-      if (segs[viewerIndex]) segs[viewerIndex].classList.add("now");
+      requestAnimationFrame(function () {
+        if (gen === viewerGen && segs[viewerIndex]) {
+          segs[viewerIndex].classList.add("now");
+        }
+      });
     });
-  });
-  viewerTimer = setTimeout(nextStory, 5000);
+    viewerTimer = setTimeout(nextStory, 5000);
+  }
 }
 function nextStory() {
   var group = storiesCache[viewerGroup];

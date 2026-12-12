@@ -40,12 +40,23 @@ MAX_BIO = 200
 MAX_MESSAGE = 2000
 MIN_PASSWORD = 6
 MAX_PASSWORD = 128
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
-# Allow a little multipart overhead above the file cap; the exact file
-# size is checked again in save_upload().
-app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 1024 * 1024
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB (pictures and message files)
+MAX_STORY_VIDEO_BYTES = 20 * 1024 * 1024  # 20 MB (story videos only)
+# Allow a little multipart overhead above the largest file cap; the exact
+# per-kind file size is checked again in save_upload().
+app.config["MAX_CONTENT_LENGTH"] = MAX_STORY_VIDEO_BYTES + 1024 * 1024
 
 IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "gif", "webp"}
+VIDEO_EXTENSIONS = {"mp4", "webm", "mov", "m4v", "3gp"}
+# Explicit types so story videos stream with a video content type on every
+# platform (mimetypes calls .3gp audio/3gpp, for example).
+VIDEO_MIMETYPES = {
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+    "mov": "video/quicktime",
+    "m4v": "video/mp4",
+    "3gp": "video/3gpp",
+}
 BLOCKED_EXTENSIONS = {
     "exe", "bat", "sh", "py", "js", "html", "htm", "php", "apk",
     "msi", "com", "scr", "jar",
@@ -150,6 +161,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             image_name TEXT NOT NULL,
+            media_type TEXT NOT NULL DEFAULT 'image',
             created_at INTEGER NOT NULL
         );
         """
@@ -162,6 +174,10 @@ def init_db():
     _add_column_if_missing(db, "messages", "delivered_at", "INTEGER")
     _add_column_if_missing(db, "messages", "seen_at", "INTEGER")
     _add_column_if_missing(db, "users", "avatar_name", "TEXT")
+    # Stories used to be pictures only; existing rows are images.
+    _add_column_if_missing(
+        db, "stories", "media_type", "TEXT NOT NULL DEFAULT 'image'"
+    )
     db.commit()
     cleanup_stories(db)  # expired stories (row + file) go at startup too
     db.close()
@@ -283,11 +299,13 @@ def _extension(filename):
     return name.rsplit(".", 1)[1].strip().lower()
 
 
-def save_upload(file_storage, images_only=False):
+def save_upload(file_storage, images_only=False, story_media=False):
     """
     Validate and store an uploaded file.
     Returns (stored_name, original_name, size, kind) or an error response tuple
     via raising ValueError with a user-facing message.
+    kind is 'image', 'video' (story videos only) or 'file'.
+    Caps: pictures and message files 10 MB; story videos 20 MB.
     """
     if file_storage is None or not file_storage.filename:
         raise ValueError("No file was selected.")
@@ -295,6 +313,11 @@ def save_upload(file_storage, images_only=False):
     ext = _extension(file_storage.filename)
     if images_only and ext not in IMAGE_EXTENSIONS:
         raise ValueError("Please choose a picture (JPG, PNG, GIF or WebP).")
+    if story_media and ext not in IMAGE_EXTENSIONS and ext not in VIDEO_EXTENSIONS:
+        raise ValueError(
+            "Please choose a picture (JPG, PNG, GIF or WebP) "
+            "or a video (MP4, WebM, MOV, M4V or 3GP)."
+        )
     if ext in BLOCKED_EXTENSIONS:
         raise ValueError("That file type is not allowed.")
     # Measure size without loading the whole file into memory.
@@ -303,12 +326,22 @@ def save_upload(file_storage, images_only=False):
     file_storage.stream.seek(0)
     if size == 0:
         raise ValueError("That file is empty.")
-    if size > MAX_UPLOAD_BYTES:
+    if story_media and ext in VIDEO_EXTENSIONS:
+        if size > MAX_STORY_VIDEO_BYTES:
+            raise ValueError("Video is too large. The limit is 20 MB.")
+    elif size > MAX_UPLOAD_BYTES:
+        if story_media:
+            raise ValueError("Picture is too large. The limit is 10 MB.")
         raise ValueError("File is too large. The limit is 10 MB.")
     stored = secrets.token_hex(16) + ("." + ext if ext else "")
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     file_storage.save(os.path.join(UPLOAD_DIR, stored))
-    kind = "image" if ext in IMAGE_EXTENSIONS else "file"
+    if ext in IMAGE_EXTENSIONS:
+        kind = "image"
+    elif story_media and ext in VIDEO_EXTENSIONS:
+        kind = "video"
+    else:
+        kind = "file"
     return stored, original, size, kind
 
 
@@ -331,7 +364,13 @@ def serve_upload(name):
         return err("File not found.", 404)
     download = request.args.get("download") == "1"
     original = secure_filename(request.args.get("name") or "") or name
-    mimetype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+    # send_from_directory (werkzeug) answers Range requests with 206, so
+    # story videos can stream/seek instead of downloading whole.
+    mimetype = (
+        VIDEO_MIMETYPES.get(_extension(name))
+        or mimetypes.guess_type(name)[0]
+        or "application/octet-stream"
+    )
     return send_from_directory(
         UPLOAD_DIR,
         name,
@@ -847,9 +886,10 @@ def send_message(username):
 
 
 # ---------------------------------------------------------------- stories
-# Stories live for 24 hours, then the row AND the picture file are deleted
-# so the small server disk never fills up. Cleanup is lazy (no cron):
-# it runs at startup and on every story fetch/create.
+# Stories (pictures up to 10 MB, videos up to 20 MB) live for 24 hours,
+# then the row AND the media file are deleted so the small server disk
+# never fills up. Cleanup is lazy (no cron): it runs at startup and on
+# every story fetch/create.
 STORY_TTL = 24 * 60 * 60
 
 
@@ -871,17 +911,23 @@ def cleanup_stories(db):
 def create_story():
     db = get_db()
     cleanup_stories(db)
-    image = request.files.get("image") or request.files.get("file")
-    if image is None or not image.filename:
-        return err("Choose a picture for your story.")
+    media = (
+        request.files.get("file")
+        or request.files.get("image")
+        or request.files.get("media")
+        or request.files.get("video")
+    )
+    if media is None or not media.filename:
+        return err("Choose a picture or a video for your story.")
     try:
-        stored, _original, _size, _kind = save_upload(image, images_only=True)
+        stored, _original, _size, kind = save_upload(media, story_media=True)
     except ValueError as exc:
         return err(str(exc))
     try:
         cur = db.execute(
-            "INSERT INTO stories (user_id, image_name, created_at) VALUES (?, ?, ?)",
-            (g.user["id"], stored, now()),
+            "INSERT INTO stories (user_id, image_name, media_type, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (g.user["id"], stored, kind, now()),
         )
         db.commit()
     except Exception:
@@ -896,6 +942,8 @@ def create_story():
             "story": {
                 "id": row["id"],
                 "image_url": "/uploads/" + row["image_name"],
+                "media_url": "/uploads/" + row["image_name"],
+                "media_type": row["media_type"],
                 "created_at": row["created_at"],
             },
         }
@@ -911,7 +959,8 @@ def list_stories():
     me_id = g.user["id"]
     cutoff = now() - STORY_TTL
     rows = db.execute(
-        "SELECT s.id AS story_id, s.image_name, s.created_at AS story_created_at, "
+        "SELECT s.id AS story_id, s.image_name, s.media_type, "
+        "s.created_at AS story_created_at, "
         "u.id AS uid, u.username, u.display_name, u.bio, "
         "u.created_at AS user_created_at, u.avatar_name "
         "FROM stories s JOIN users u ON u.id = s.user_id "
@@ -945,6 +994,8 @@ def list_stories():
             {
                 "id": r["story_id"],
                 "image_url": "/uploads/" + r["image_name"],
+                "media_url": "/uploads/" + r["image_name"],
+                "media_type": r["media_type"] or "image",
                 "created_at": r["story_created_at"],
             }
         )
@@ -972,7 +1023,11 @@ def method_not_allowed(_e):
 
 @app.errorhandler(413)
 def too_large(_e):
-    return err("File is too large. The limit is 10 MB.", 413)
+    return err(
+        "File is too large. Pictures and files are limited to 10 MB, "
+        "story videos to 20 MB.",
+        413,
+    )
 
 
 init_db()  # also create tables/uploads when imported by WSGI (PythonAnywhere)

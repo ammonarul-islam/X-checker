@@ -1,7 +1,7 @@
 "use strict";
 // Adda service worker: cache the app shell only.
 // API calls and uploads are always network-only, never cached.
-var CACHE_NAME = "adda-shell-v6";
+var CACHE_NAME = "adda-shell-v7";
 var SHELL_FILES = [
   "./",
   "./index.html",
