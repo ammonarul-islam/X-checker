@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>আড্ডা</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f0f2f5; color: #1c1e21;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+    font-size: 16px; line-height: 1.45;
+  }
+  a { color: #1877f2; text-decoration: none; cursor: pointer; }
+  button { font: inherit; cursor: pointer; }
+  input, textarea {
+    font: inherit; width: 100%; padding: 10px 12px;
+    border: 1px solid #ccd0d5; border-radius: 8px; background: #fff;
+  }
+  textarea { resize: vertical; min-height: 44px; }
+  .btn {
+    border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600;
+    background: #e4e6eb; color: #1c1e21;
+  }
+  .btn-primary { background: #1877f2; color: #fff; }
+  .btn-primary:disabled { background: #9ec3f7; }
+  .btn-small { padding: 6px 12px; font-size: 14px; }
+  .card {
+    background: #fff; border: 1px solid #dddfe2; border-radius: 10px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .muted { color: #606770; font-size: 14px; }
+  .error { color: #d92d20; font-size: 14px; min-height: 20px; margin: 6px 0; }
+  .hidden { display: none !important; }
+
+  /* লগইন / সাইনআপ */
+  #authView { max-width: 400px; margin: 8vh auto 0; padding: 0 16px; text-align: center; }
+  #authView h1 { color: #1877f2; font-size: 52px; margin: 0 0 4px; }
+  #authView .tagline { color: #606770; margin: 0 0 20px; }
+  #authView .card { text-align: left; }
+  #authView input { margin-bottom: 10px; }
+  #authView .btn-primary { width: 100%; padding: 12px; font-size: 17px; }
+  #authView .switch { text-align: center; margin-top: 14px; }
+
+  /* টপ বার */
+  #topbar {
+    position: sticky; top: 0; z-index: 10; background: #fff;
+    border-bottom: 1px solid #dddfe2; display: flex; align-items: center;
+    gap: 4px; padding: 6px 10px;
+  }
+  #topbar .logo { color: #1877f2; font-weight: 800; font-size: 26px; margin-right: 8px; }
+  #topbar nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; }
+  #topbar nav button {
+    border: 0; background: transparent; padding: 9px 12px; border-radius: 8px;
+    font-weight: 600; color: #606770; white-space: nowrap;
+  }
+  #topbar nav button.active { color: #1877f2; background: #e7f0fe; }
+  #logoutBtn { border: 0; background: #e4e6eb; border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+
+  main { max-width: 620px; margin: 0 auto; padding: 14px 10px 40px; }
+  #serverNotice {
+    background: #fff3cd; border: 1px solid #e6c65c; color: #664d03;
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 15px;
+  }
+
+  /* পোস্ট */
+  .post-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%; background: #1877f2; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 19px; flex: 0 0 auto;
+  }
+  .post-author { font-weight: 700; }
+  .post-time { color: #606770; font-size: 13px; }
+  .post-body { white-space: pre-wrap; word-break: break-word; margin: 4px 0 10px; }
+  .post-actions {
+    display: flex; gap: 6px; border-top: 1px solid #e4e6eb; padding-top: 8px;
+  }
+  .post-actions button {
+    flex: 1; border: 0; background: transparent; padding: 8px; border-radius: 8px;
+    font-weight: 600; color: #606770;
+  }
+  .post-actions button.liked { color: #1877f2; }
+  .comments { border-top: 1px solid #e4e6eb; margin-top: 10px; padding-top: 10px; }
+  .comment { margin-bottom: 10px; }
+  .comment .bubble {
+    background: #f0f2f5; border-radius: 14px; padding: 8px 12px; display: inline-block;
+    max-width: 100%; word-break: break-word;
+  }
+  .comment .who { font-weight: 700; font-size: 14px; }
+  .comment-form { display: flex; gap: 8px; margin-top: 8px; }
+  .comment-form input { border-radius: 20px; }
+  .composer textarea { border: 0; padding: 6px 2px; font-size: 17px; }
+  .composer .row { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+  /* বন্ধু / তালিকা */
+  .person { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eef0f2; }
+  .person:last-child { border-bottom: 0; }
+  .person .grow { flex: 1; min-width: 0; }
+  .person .name { font-weight: 700; }
+  .search-row { display: flex; gap: 8px; }
+  .search-row input { flex: 1; }
+  h2.section { font-size: 19px; margin: 18px 2px 10px; }
+  h2.section:first-child { margin-top: 2px; }
+
+  /* মেসেজ */
+  .conv { display: flex; align-items: center; gap: 10px; padding: 10px 2px; cursor: pointer; border-bottom: 1px solid #eef0f2; }
+  .conv:last-child { border-bottom: 0; }
+  .conv .last { color: #606770; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #threadHead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  #threadMsgs { min-height: 200px; }
+  .msg { margin: 6px 0; display: flex; }
+  .msg .bubble {
+    max-width: 78%; padding: 8px 13px; border-radius: 18px;
+    background: #e4e6eb; word-break: break-word; white-space: pre-wrap;
+  }
+  .msg.mine { justify-content: flex-end; }
+  .msg.mine .bubble { background: #1877f2; color: #fff; }
+  .msg-form { display: flex; gap: 8px; margin-top: 10px; }
+  .msg-form input { border-radius: 20px; flex: 1; }
+
+  /* প্রোফাইল */
+  .profile-head { text-align: center; padding: 22px 14px; }
+  .profile-head .avatar { width: 84px; height: 84px; font-size: 38px; margin: 0 auto 10px; }
+  .profile-head h2 { margin: 0; font-size: 25px; }
+  .profile-head .bio { margin-top: 8px; white-space: pre-wrap; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<!-- সার্ভার না চললে এই নোটিশ -->
+<div id="serverNotice" class="hidden" style="max-width:620px;margin:14px auto 0;">
+  সার্ভার চলছে না। ফোনে Termux খুলে <b>python backend.py</b> চালু করো, তারপর এই পেজটা আবার খুলো।
+</div>
+
+<!-- লগইন / সাইনআপ -->
+<section id="authView" class="hidden">
+  <h1>আড্ডা</h1>
+  <p class="tagline">বন্ধুদের সাথে আড্ডা, পোস্ট আর মেসেজ</p>
+
+  <div class="card" id="loginCard">
+    <input id="loginUsername" placeholder="ইউজারনেম" autocomplete="username" />
+    <input id="loginPassword" type="password" placeholder="পাসওয়ার্ড" autocomplete="current-password" />
+    <p class="error" id="loginError"></p>
+    <button class="btn btn-primary" id="loginBtn">লগইন</button>
+    <p class="switch">অ্যাকাউন্ট নেই? <a id="showSignup">নতুন অ্যাকাউন্ট খুলো</a></p>
+  </div>
+
+  <div class="card hidden" id="signupCard">
+    <input id="signupName" placeholder="তোমার নাম" autocomplete="name" />
+    <input id="signupUsername" placeholder="ইউজারনেম (ইংরেজি অক্ষর, সংখ্যা, _)" autocomplete="username" />
+    <input id="signupPassword" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" autocomplete="new-password" />
+    <p class="error" id="signupError"></p>
+    <button class="btn btn-primary" id="signupBtn">অ্যাকাউন্ট খুলো</button>
+    <p class="switch">আগেই অ্যাকাউন্ট আছে? <a id="showLogin">লগইন করো</a></p>
+  </div>
+</section>
+
+<!-- মূল অ্যাপ -->
+<section id="appView" class="hidden">
+  <header id="topbar">
+    <span class="logo">আড্ডা</span>
+    <nav>
+      <button data-view="feed" class="active">হোম</button>
+      <button data-view="friends">বন্ধু</button>
+      <button data-view="messages">মেসেজ</button>
+      <button data-view="profile">প্রোফাইল</button>
+    </nav>
+    <button id="logoutBtn">লগআউট</button>
+  </header>
+
+  <main>
+    <!-- হোম / ফিড -->
+    <div id="view-feed">
+      <div class="card composer">
+        <textarea id="postBody" placeholder="কী ভাবছো?"></textarea>
+        <p class="error" id="postError"></p>
+        <div class="row"><button class="btn btn-primary" id="postBtn">পোস্ট করো</button></div>
+      </div>
+      <div id="feedList"></div>
+    </div>
+
+    <!-- বন্ধু -->
+    <div id="view-friends" class="hidden">
+      <h2 class="section">বন্ধু খুঁজো</h2>
+      <div class="card">
+        <div class="search-row">
+          <input id="searchInput" placeholder="নাম বা ইউজারনেম লিখো" />
+          <button class="btn btn-primary" id="searchBtn">খুঁজো</button>
+        </div>
+        <div id="searchResults"></div>
+      </div>
+      <h2 class="section">বন্ধু রিকোয়েস্ট</h2>
+      <div class="card" id="requestsCard"><p class="muted">লোড হচ্ছে…</p></div>
+      <h2 class="section">আমার বন্ধুরা</h2>
+      <div class="card" id="friendsCard"><p class="muted">লোড হচ্ছে…</p></div>
+    </div>
+
+    <!-- মেসেজ -->
+    <div id="view-messages" class="hidden">
+      <div id="convListWrap">
+        <h2 class="section">মেসেজ</h2>
+        <div class="card" id="convList"><p class="muted">লোড হচ্ছে…</p></div>
+      </div>
+      <div id="threadWrap" class="hidden">
+        <div class="card">
+          <div id="threadHead">
+            <button class="btn btn-small" id="threadBack">← ফিরে যাও</button>
+            <div class="avatar" id="threadAvatar">?</div>
+            <div>
+              <div class="post-author" id="threadName"></div>
+              <div class="muted" id="threadUsername"></div>
+            </div>
+          </div>
+          <div id="threadMsgs"></div>
+          <p class="error" id="msgError"></p>
+          <div class="msg-form">
+            <input id="msgInput" placeholder="মেসেজ লিখো…" />
+            <button class="btn btn-primary" id="msgSendBtn">পাঠাও</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- নিজের প্রোফাইল -->
+    <div id="view-profile" class="hidden">
+      <div class="card profile-head">
+        <div class="avatar" id="myAvatar">?</div>
+        <h2 id="myName"></h2>
+        <div class="muted" id="myUsername"></div>
+        <p class="bio" id="myBio"></p>
+      </div>
+      <div class="card">
+        <h2 class="section" style="margin-top:0">প্রোফাইল বদলাও</h2>
+        <div class="field">
+          <label for="editName">নাম</label>
+          <input id="editName" maxlength="50" />
+        </div>
+        <div class="field">
+          <label for="editBio">বায়ো</label>
+          <textarea id="editBio" maxlength="200" placeholder="নিজের সম্পর্কে দুই-এক লাইন"></textarea>
+        </div>
+        <p class="error" id="profileError"></p>
+        <button class="btn btn-primary" id="saveProfileBtn">সেভ করো</button>
+      </div>
+      <h2 class="section">আমার পোস্ট</h2>
+      <div id="myPosts"></div>
+    </div>
+
+    <!-- অন্যের প্রোফাইল -->
+    <div id="view-user" class="hidden">
+      <p><a id="userBack">← ফিরে যাও</a></p>
+      <div class="card profile-head">
+        <div class="avatar" id="userAvatar">?</div>
+        <h2 id="userName"></h2>
+        <div class="muted" id="userUsername"></div>
+        <p class="bio" id="userBio"></p>
+        <div id="userActions" style="margin-top:12px"></div>
+      </div>
+      <h2 class="section">পোস্ট</h2>
+      <div id="userPosts"></div>
+    </div>
+  </main>
+</section>
+
+<script>
+"use strict";
+// ব্যাকএন্ডের ঠিকানা পেজে দেখানো হয় না — ভিতরেই ঠিক করা আছে।
+var BACKEND_BASES = ["http://127.0.0.1:5005", "http://localhost:5005"];
+var backendBase = null;
+var token = localStorage.getItem("adda-token") || "";
+var me = null;
+var currentView = "feed";
+var threadUser = null;      // যার সাথে চ্যাট খোলা আছে
+var threadLastId = 0;
+var pollTimer = null;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function initial(name) {
+  var t = String(name || "?").trim();
+  return t ? t.charAt(0).toUpperCase() : "?";
+}
+function fmtTime(ts) {
+  var d = new Date(ts * 1000);
+  var diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return "এইমাত্র";
+  if (diff < 3600) return Math.floor(diff / 60) + " মিনিট আগে";
+  if (diff < 86400) return Math.floor(diff / 3600) + " ঘণ্টা আগে";
+  return d.toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function probeBackend() {
+  var i = 0;
+  function next() {
+    if (i >= BACKEND_BASES.length) return Promise.resolve(null);
+    var base = BACKEND_BASES[i++];
+    return fetch(base + "/", { method: "GET" })
+      .then(function (r) { return r.ok ? base : next(); })
+      .catch(next);
+  }
+  return next();
+}
+
+function api(path, options) {
+  options = options || {};
+  var headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = "Bearer " + token;
+  return fetch(backendBase + path, {
+    method: options.method || "GET",
+    headers: headers,
+    body: options.body ? JSON.stringify(options.body) : undefined
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (data) {
+      if (!r.ok) {
+        var e = new Error(data.error || "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করো।");
+        e.status = r.status;
+        throw e;
+      }
+      return data;
+    });
+  });
+}
+
+// ---------------------------------------------------------------- ভিউ বদল
+function showView(name) {
+  currentView = name;
+  ["feed", "friends", "messages", "profile", "user"].forEach(function (v) {
+    $("view-" + v).classList.toggle("hidden", v !== name);
+  });
+  document.querySelectorAll("#topbar nav button").forEach(function (b) {
+    b.classList.toggle("active", b.getAttribute("data-view") === name);
+  });
+  stopPolling();
+  if (name === "feed") loadFeed();
+  if (name === "friends") { loadRequests(); loadFriends(); }
+  if (name === "messages") { closeThread(); loadConversations(); }
+  if (name === "profile") loadMyProfile();
+}
+
+document.querySelectorAll("#topbar nav button").forEach(function (b) {
+  b.addEventListener("click", function () { showView(b.getAttribute("data-view")); });
+});
+
+// ---------------------------------------------------------------- পোস্ট কার্ড
+function postCard(post) {
+  var el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML =
+    '<div class="post-head">' +
+      '<div class="avatar">' + esc(initial(post.author.display_name)) + "</div>" +
+      "<div>" +
+        '<div class="post-author"><a data-user="' + esc(post.author.username) + '">' +
+          esc(post.author.display_name) + "</a></div>" +
+        '<div class="post-time">' + esc(fmtTime(post.created_at)) + "</div>" +
+      "</div>" +
+    "</div>" +
+    '<div class="post-body">' + esc(post.body) + "</div>" +
+    '<div class="muted like-line"></div>' +
+    '<div class="post-actions">' +
+      '<button class="like-btn">👍 লাইক</button>' +
+      '<button class="comment-btn">💬 কমেন্ট</button>' +
+    "</div>" +
+    '<div class="comments hidden">' +
+      '<div class="comment-list"></div>' +
+      '<div class="comment-form">' +
+        '<input placeholder="কমেন্ট লিখো…" maxlength="1000" />' +
+        '<button class="btn btn-primary btn-small">পাঠাও</button>' +
+      "</div>" +
+    "</div>";
+
+  var likeLine = el.querySelector(".like-line");
+  var likeBtn = el.querySelector(".like-btn");
+  var commentBtn = el.querySelector(".comment-btn");
+  var commentsBox = el.querySelector(".comments");
+  var commentList = el.querySelector(".comment-list");
+  var commentInput = el.querySelector(".comment-form input");
+  var commentSend = el.querySelector(".comment-form button");
+  var likeCount = post.like_count;
+  var commentCount = post.comment_count;
+  var liked = post.liked_by_me;
+
+  function renderCounts() {
+    var parts = [];
+    if (likeCount > 0) parts.push("👍 " + likeCount);
+    if (commentCount > 0) parts.push(commentCount + "টি কমেন্ট");
+    likeLine.textContent = parts.join("  ·  ");
+    likeBtn.classList.toggle("liked", liked);
+  }
+  renderCounts();
+
+  el.querySelector("[data-user]").addEventListener("click", function () {
+    openUser(post.author.username);
+  });
+
+  likeBtn.addEventListener("click", function () {
+    api("/api/posts/" + post.id + "/like", { method: "POST" })
+      .then(function (d) {
+        liked = d.liked_by_me;
+        likeCount = d.like_count;
+        renderCounts();
+      })
+      .catch(function (e) { alert(e.message); });
+  });
+
+  function loadComments() {
+    return api("/api/posts/" + post.id + "/comments").then(function (d) {
+      commentList.innerHTML = d.comments.map(function (c) {
+        return '<div class="comment"><span class="bubble">' +
+          '<span class="who">' + esc(c.author.display_name) + "</span><br>" +
+          esc(c.body) + "</span>" +
+          '<div class="muted" style="font-size:12px">' + esc(fmtTime(c.created_at)) + "</div></div>";
+      }).join("") || '<p class="muted">এখনো কোনো কমেন্ট নেই।</p>';
+      commentCount = d.comments.length;
+      renderCounts();
+    });
+  }
+
+  commentBtn.addEventListener("click", function () {
+    var opening = commentsBox.classList.contains("hidden");
+    commentsBox.classList.toggle("hidden");
+    if (opening) loadComments().catch(function (e) { alert(e.message); });
+  });
+
+  function sendComment() {
+    var body = commentInput.value.trim();
+    if (!body) return;
+    api("/api/posts/" + post.id + "/comments", { method: "POST", body: { body: body } })
+      .then(function () { commentInput.value = ""; return loadComments(); })
+      .catch(function (e) { alert(e.message); });
+  }
+  commentSend.addEventListener("click", sendComment);
+  commentInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") sendComment();
+  });
+
+  return el;
+}
+
+function renderPosts(container, posts, emptyText) {
+  container.innerHTML = "";
+  if (!posts.length) {
+    container.innerHTML = '<div class="card"><p class="muted">' + esc(emptyText) + "</p></div>";
+    return;
+  }
+  posts.forEach(function (p) { container.appendChild(postCard(p)); });
+}
+
+// ---------------------------------------------------------------- ফিড
+function loadFeed() {
+  api("/api/feed").then(function (d) {
+    renderPosts($("feedList"), d.posts,
+      "এখনো কোনো পোস্ট নেই। নিজে পোস্ট করো, আর বন্ধুদের যোগ করো — তাদের পোস্ট এখানে দেখাবে।");
+  }).catch(function (e) { alert(e.message); });
+}
+
+$("postBtn").addEventListener("click", function () {
+  var body = $("postBody").value.trim();
+  $("postError").textContent = "";
+  if (!body) { $("postError").textContent = "পোস্টে কিছু লিখো।"; return; }
+  $("postBtn").disabled = true;
+  api("/api/posts", { method: "POST", body: { body: body } })
+    .then(function () { $("postBody").value = ""; loadFeed(); })
+    .catch(function (e) { $("postError").textContent = e.message; })
+    .then(function () { $("postBtn").disabled = false; });
+});
+
+// ---------------------------------------------------------------- বন্ধু
+function personRow(user, actionsHtml) {
+  return '<div class="person">' +
+    '<div class="avatar">' + esc(initial(user.display_name)) + "</div>" +
+    '<div class="grow"><div class="name"><a data-user="' + esc(user.username) + '">' +
+      esc(user.display_name) + '</a></div>' +
+      '<div class="muted">@' + esc(user.username) + "</div></div>" +
+    "<div>" + (actionsHtml || "") + "</div></div>";
+}
+
+function bindUserLinks(container) {
+  container.querySelectorAll("[data-user]").forEach(function (a) {
+    a.addEventListener("click", function () { openUser(a.getAttribute("data-user")); });
+  });
+}
+
+function friendshipButton(user) {
+  if (user.friendship === "friends") return '<span class="muted">বন্ধু ✓</span>';
+  if (user.friendship === "sent") return '<span class="muted">রিকোয়েস্ট পাঠানো হয়েছে</span>';
+  if (user.friendship === "received")
+    return '<button class="btn btn-primary btn-small" data-accept-user="' +
+      esc(user.username) + '">গ্রহণ করো</button>';
+  return '<button class="btn btn-primary btn-small" data-add="' +
+    esc(user.username) + '">বন্ধু যোগ করো</button>';
+}
+
+function bindFriendshipButtons(container, refresh) {
+  container.querySelectorAll("[data-add]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      api("/api/friend-requests", { method: "POST", body: { username: b.getAttribute("data-add") } })
+        .then(refresh).catch(function (e) { alert(e.message); b.disabled = false; });
+    });
+  });
+  container.querySelectorAll("[data-accept-user]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      api("/api/friend-requests", { method: "POST", body: { username: b.getAttribute("data-accept-user") } })
+        .then(refresh).catch(function (e) { alert(e.message); b.disabled = false; });
+    });
+  });
+}
+
+function doSearch() {
+  var q = $("searchInput").value.trim();
+  if (!q) { $("searchResults").innerHTML = ""; return; }
+  api("/api/users/search?q=" + encodeURIComponent(q)).then(function (d) {
+    var box = $("searchResults");
+    box.innerHTML = d.users.length
+      ? d.users.map(function (u) { return personRow(u, friendshipButton(u)); }).join("")
+      : '<p class="muted">কাউকে পাওয়া যায়নি।</p>';
+    bindUserLinks(box);
+    bindFriendshipButtons(box, doSearch);
+  }).catch(function (e) { alert(e.message); });
+}
+$("searchBtn").addEventListener("click", doSearch);
+$("searchInput").addEventListener("keydown", function (ev) {
+  if (ev.key === "Enter") doSearch();
+});
+
+function loadRequests() {
+  api("/api/friend-requests").then(function (d) {
+    var box = $("requestsCard");
+    if (!d.requests.length) {
+      box.innerHTML = '<p class="muted">কোনো রিকোয়েস্ট নেই।</p>';
+      return;
+    }
+    box.innerHTML = d.requests.map(function (u) {
+      return personRow(u,
+        '<button class="btn btn-primary btn-small" data-accept="' + u.request_id + '">গ্রহণ</button> ' +
+        '<button class="btn btn-small" data-decline="' + u.request_id + '">বাদ দাও</button>');
+    }).join("");
+    bindUserLinks(box);
+    box.querySelectorAll("[data-accept]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        api("/api/friend-requests/" + b.getAttribute("data-accept") + "/accept", { method: "POST" })
+          .then(function () { loadRequests(); loadFriends(); })
+          .catch(function (e) { alert(e.message); });
+      });
+    });
+    box.querySelectorAll("[data-decline]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        api("/api/friend-requests/" + b.getAttribute("data-decline") + "/decline", { method: "POST" })
+          .then(loadRequests).catch(function (e) { alert(e.message); });
+      });
+    });
+  }).catch(function (e) { alert(e.message); });
+}
+
+function loadFriends() {
+  api("/api/friends").then(function (d) {
+    var box = $("friendsCard");
+    if (!d.friends.length) {
+      box.innerHTML = '<p class="muted">এখনো কোনো বন্ধু নেই। উপরে খুঁজে রিকোয়েস্ট পাঠাও।</p>';
+      return;
+    }
+    box.innerHTML = d.friends.map(function (u) {
+      return personRow(u,
+        '<button class="btn btn-small" data-msg="' + esc(u.username) + '">মেসেজ</button>');
+    }).join("");
+    bindUserLinks(box);
+    box.querySelectorAll("[data-msg]").forEach(function (b) {
+      b.addEventListener("click", function () { openThread(b.getAttribute("data-msg")); });
+    });
+  }).catch(function (e) { alert(e.message); });
+}
+
+// ---------------------------------------------------------------- মেসেজ
+function loadConversations() {
+  api("/api/conversations").then(function (d) {
+    var box = $("convList");
+    if (!d.conversations.length) {
+      box.innerHTML = '<p class="muted">আগে বন্ধু যোগ করো — তারপর মেসেজ পাঠাতে পারবে।</p>';
+      return;
+    }
+    box.innerHTML = d.conversations.map(function (c) {
+      var last = c.last_message
+        ? (c.last_message.mine ? "তুমি: " : "") + c.last_message.body
+        : "এখনো কোনো মেসেজ নেই";
+      return '<div class="conv" data-conv="' + esc(c.username) + '">' +
+        '<div class="avatar">' + esc(initial(c.display_name)) + "</div>" +
+        '<div class="grow" style="flex:1;min-width:0">' +
+          '<div class="name" style="font-weight:700">' + esc(c.display_name) + "</div>" +
+          '<div class="last">' + esc(last) + "</div></div></div>";
+    }).join("");
+    box.querySelectorAll("[data-conv]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        openThread(el.getAttribute("data-conv"));
+      });
+    });
+  }).catch(function (e) { alert(e.message); });
+}
+
+function renderMessages(messages, append) {
+  var box = $("threadMsgs");
+  if (!append) box.innerHTML = "";
+  messages.forEach(function (m) {
+    var div = document.createElement("div");
+    div.className = "msg" + (m.mine ? " mine" : "");
+    div.innerHTML = '<span class="bubble">' + esc(m.body) + "</span>";
+    box.appendChild(div);
+    if (m.id > threadLastId) threadLastId = m.id;
+  });
+  if (!box.children.length) {
+    box.innerHTML = '<p class="muted">এখনো কোনো মেসেজ নেই। প্রথম মেসেজটা পাঠাও!</p>';
+  }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+function pollMessages() {
+  if (!threadUser) return;
+  api("/api/messages/" + encodeURIComponent(threadUser) + "?after=" + threadLastId)
+    .then(function (d) {
+      if (d.messages.length) {
+        var box = $("threadMsgs");
+        if (box.querySelector(".muted")) box.innerHTML = "";
+        renderMessages(d.messages, true);
+      }
+    })
+    .catch(function () { /* পরের পোলে আবার চেষ্টা হবে */ });
+}
+
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(pollMessages, 3000);
+}
+function stopPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+function openThread(username) {
+  showView("messages");
+  threadUser = username;
+  threadLastId = 0;
+  $("convListWrap").classList.add("hidden");
+  $("threadWrap").classList.remove("hidden");
+  $("threadMsgs").innerHTML = '<p class="muted">লোড হচ্ছে…</p>';
+  api("/api/messages/" + encodeURIComponent(username)).then(function (d) {
+    $("threadName").textContent = d.with.display_name;
+    $("threadUsername").textContent = "@" + d.with.username;
+    $("threadAvatar").textContent = initial(d.with.display_name);
+    renderMessages(d.messages, false);
+    startPolling();
+  }).catch(function (e) { alert(e.message); closeThread(); });
+}
+
+function closeThread() {
+  threadUser = null;
+  threadLastId = 0;
+  stopPolling();
+  $("threadWrap").classList.add("hidden");
+  $("convListWrap").classList.remove("hidden");
+}
+$("threadBack").addEventListener("click", function () {
+  closeThread();
+  loadConversations();
+});
+
+function sendMessage() {
+  var body = $("msgInput").value.trim();
+  if (!body || !threadUser) return;
+  $("msgError").textContent = "";
+  api("/api/messages/" + encodeURIComponent(threadUser),
+      { method: "POST", body: { body: body } })
+    .then(function (d) {
+      $("msgInput").value = "";
+      var box = $("threadMsgs");
+      if (box.querySelector(".muted")) box.innerHTML = "";
+      renderMessages([d.message], true);
+    })
+    .catch(function (e) { $("msgError").textContent = e.message; });
+}
+$("msgSendBtn").addEventListener("click", sendMessage);
+$("msgInput").addEventListener("keydown", function (ev) {
+  if (ev.key === "Enter") sendMessage();
+});
+
+// ---------------------------------------------------------------- প্রোফাইল
+function loadMyProfile() {
+  if (!me) return;
+  $("myAvatar").textContent = initial(me.display_name);
+  $("myName").textContent = me.display_name;
+  $("myUsername").textContent = "@" + me.username;
+  $("myBio").textContent = me.bio || "";
+  $("editName").value = me.display_name;
+  $("editBio").value = me.bio || "";
+  api("/api/users/" + encodeURIComponent(me.username)).then(function (d) {
+    renderPosts($("myPosts"), d.posts, "তুমি এখনো কোনো পোস্ট দাওনি।");
+  }).catch(function (e) { alert(e.message); });
+}
+
+$("saveProfileBtn").addEventListener("click", function () {
+  $("profileError").textContent = "";
+  api("/api/me", {
+    method: "PATCH",
+    body: { display_name: $("editName").value, bio: $("editBio").value }
+  }).then(function (d) {
+    me = d.user;
+    loadMyProfile();
+    alert("প্রোফাইল সেভ হয়েছে।");
+  }).catch(function (e) { $("profileError").textContent = e.message; });
+});
+
+function openUser(username) {
+  if (me && username.toLowerCase() === me.username.toLowerCase()) {
+    showView("profile");
+    return;
+  }
+  api("/api/users/" + encodeURIComponent(username)).then(function (d) {
+    var p = d.profile;
+    showView("user");
+    $("userAvatar").textContent = initial(p.display_name);
+    $("userName").textContent = p.display_name;
+    $("userUsername").textContent = "@" + p.username;
+    $("userBio").textContent = p.bio || "";
+    var actions = $("userActions");
+    if (p.friendship === "friends") {
+      actions.innerHTML = '<button class="btn btn-primary" id="userMsgBtn">মেসেজ পাঠাও</button>';
+      $("userMsgBtn").addEventListener("click", function () { openThread(p.username); });
+    } else {
+      actions.innerHTML = friendshipButton(p);
+      bindFriendshipButtons(actions, function () { openUser(p.username); });
+    }
+    renderPosts($("userPosts"), d.posts,
+      p.friendship === "friends" ? "এখনো কোনো পোস্ট নেই।"
+                                  : "বন্ধু হলে তার পোস্ট এখানে দেখাবে।");
+  }).catch(function (e) { alert(e.message); });
+}
+$("userBack").addEventListener("click", function () { showView("feed"); });
+
+// ---------------------------------------------------------------- অথ
+function enterApp(user) {
+  me = user;
+  $("authView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  showView("feed");
+}
+
+function leaveApp() {
+  token = "";
+  me = null;
+  localStorage.removeItem("adda-token");
+  stopPolling();
+  $("appView").classList.add("hidden");
+  $("authView").classList.remove("hidden");
+}
+
+$("showSignup").addEventListener("click", function () {
+  $("loginCard").classList.add("hidden");
+  $("signupCard").classList.remove("hidden");
+});
+$("showLogin").addEventListener("click", function () {
+  $("signupCard").classList.add("hidden");
+  $("loginCard").classList.remove("hidden");
+});
+
+$("loginBtn").addEventListener("click", function () {
+  $("loginError").textContent = "";
+  $("loginBtn").disabled = true;
+  api("/api/login", {
+    method: "POST",
+    body: { username: $("loginUsername").value, password: $("loginPassword").value }
+  }).then(function (d) {
+    token = d.token;
+    localStorage.setItem("adda-token", token);
+    enterApp(d.user);
+  }).catch(function (e) {
+    $("loginError").textContent = e.message;
+  }).then(function () { $("loginBtn").disabled = false; });
+});
+
+$("signupBtn").addEventListener("click", function () {
+  $("signupError").textContent = "";
+  $("signupBtn").disabled = true;
+  api("/api/signup", {
+    method: "POST",
+    body: {
+      display_name: $("signupName").value,
+      username: $("signupUsername").value,
+      password: $("signupPassword").value
+    }
+  }).then(function (d) {
+    token = d.token;
+    localStorage.setItem("adda-token", token);
+    enterApp(d.user);
+  }).catch(function (e) {
+    $("signupError").textContent = e.message;
+  }).then(function () { $("signupBtn").disabled = false; });
+});
+
+$("logoutBtn").addEventListener("click", function () {
+  api("/api/logout", { method: "POST" }).catch(function () {}).then(leaveApp);
+});
+
+// ---------------------------------------------------------------- শুরু
+probeBackend().then(function (base) {
+  if (!base) {
+    $("serverNotice").classList.remove("hidden");
+    $("authView").classList.remove("hidden");
+    return;
+  }
+  backendBase = base;
+  if (token) {
+    api("/api/me").then(function (d) {
+      enterApp(d.user);
+    }).catch(function () {
+      leaveApp();
+    });
+  } else {
+    $("authView").classList.remove("hidden");
+  }
+});
+</script>
+</body>
+</html>
