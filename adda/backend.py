@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-আড্ডা (Adda) — ছোট সোশ্যাল ওয়েবসাইটের ব্যাকএন্ড।
-Flask + SQLite, এক ফাইলেই সব।
+Adda - a small Messenger-style social site backend.
+Flask + SQLite, everything in one file.
 
-Termux-এ চালানো:
+Run in Termux:
     pip install flask
     python backend.py
 
-সার্ভার চলবে http://127.0.0.1:5005 -এ। ডাটাবেস ফাইল (adda.db)
-এই স্ক্রিপ্টের পাশেই তৈরি হবে।
+Server: http://127.0.0.1:5005
+Database (adda.db) and uploaded files (uploads/) live next to this script.
+On PythonAnywhere the WSGI file imports `app`; init_db() runs at import.
 """
 
+import mimetypes
 import os
 import re
 import secrets
@@ -19,26 +21,38 @@ import threading
 import time
 from functools import wraps
 
-from flask import Flask, g, jsonify, request
+from flask import Flask, g, jsonify, request, send_from_directory
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "adda.db")
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 PORT = 5005
 
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9_]{3,20}$")
+UPLOAD_NAME_RE = re.compile(r"^[a-f0-9]{32}(\.[a-z0-9]{1,10})?$")
 MAX_DISPLAY_NAME = 50
 MAX_BIO = 200
-MAX_POST = 2000
+MAX_CAPTION = 2000
 MAX_COMMENT = 1000
 MAX_MESSAGE = 2000
 MIN_PASSWORD = 6
 MAX_PASSWORD = 128
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+# Allow a little multipart overhead above the file cap; the exact file
+# size is checked again in save_upload().
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 1024 * 1024
+
+IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "gif", "webp"}
+BLOCKED_EXTENSIONS = {
+    "exe", "bat", "sh", "py", "js", "html", "htm", "php", "apk",
+    "msi", "com", "scr", "jar",
+}
 
 # ---------------------------------------------------------------- CORS
-# GitHub Pages আর localhost থেকে আসা রিকোয়েস্ট অনুমোদিত।
 ALLOWED_ORIGINS = {
     "https://ammonarul-islam.github.io",
 }
@@ -49,7 +63,6 @@ def _origin_allowed(origin):
         return False
     if origin in ALLOWED_ORIGINS:
         return True
-    # localhost / 127.0.0.1 যেকোনো পোর্টে (লোকাল টেস্টের জন্য)
     return bool(re.match(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", origin))
 
 
@@ -66,8 +79,8 @@ def add_cors_headers(resp):
     if _origin_allowed(origin):
         resp.headers["Access-Control-Allow-Origin"] = origin
     else:
-        # Bearer টোকেন ব্যবহার হয়, কুকি নয় — তাই অন্য অরিজিনেও
-        # পড়ার অনুমতি দিলে সেশন চুরির ঝুঁকি নেই।
+        # Bearer tokens are used, not cookies, so allowing other origins
+        # to read responses does not risk session theft.
         resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
@@ -75,7 +88,7 @@ def add_cors_headers(resp):
     return resp
 
 
-# ---------------------------------------------------------------- ডাটাবেস
+# ---------------------------------------------------------------- database
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(DB_PATH)
@@ -91,7 +104,14 @@ def close_db(_exc):
         db.close()
 
 
+def _add_column_if_missing(db, table, column, declaration):
+    cols = [r[1] for r in db.execute("PRAGMA table_info(%s)" % table).fetchall()]
+    if column not in cols:
+        db.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, declaration))
+
+
 def init_db():
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
     db = sqlite3.connect(DB_PATH)
     db.executescript(
         """
@@ -143,11 +163,19 @@ def init_db():
         );
         """
     )
+    # Backward-compatible additions for databases created by the old version.
+    _add_column_if_missing(db, "posts", "image_name", "TEXT")
+    _add_column_if_missing(db, "messages", "attachment_name", "TEXT")
+    _add_column_if_missing(db, "messages", "attachment_original", "TEXT")
+    _add_column_if_missing(db, "messages", "attachment_size", "INTEGER")
+    _add_column_if_missing(db, "messages", "attachment_type", "TEXT")
+    _add_column_if_missing(db, "messages", "delivered_at", "INTEGER")
+    _add_column_if_missing(db, "messages", "seen_at", "INTEGER")
     db.commit()
     db.close()
 
 
-# ---------------------------------------------------------------- সাহায্যকারী
+# ---------------------------------------------------------------- helpers
 def now():
     return int(time.time())
 
@@ -171,11 +199,11 @@ def json_body():
     return data if isinstance(data, dict) else {}
 
 
-def clean_text(value, max_len):
+def clean_text(value, max_len, required=True):
     if not isinstance(value, str):
-        return None
+        return None if required else ""
     value = value.strip()
-    if not value or len(value) > max_len:
+    if len(value) > max_len or (required and not value):
         return None
     return value
 
@@ -187,12 +215,11 @@ def current_user():
     token = auth[len("Bearer "):].strip()
     if not token:
         return None
-    row = get_db().execute(
+    return get_db().execute(
         "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id "
         "WHERE s.token = ?",
         (token,),
     ).fetchone()
-    return row
 
 
 def login_required(view):
@@ -200,7 +227,7 @@ def login_required(view):
     def wrapper(*args, **kwargs):
         user = current_user()
         if user is None:
-            return err("লগইন করা নেই। আবার লগইন করো।", 401)
+            return err("You are not logged in. Please log in again.", 401)
         g.user = user
         return view(*args, **kwargs)
 
@@ -247,6 +274,74 @@ def friendship_state(db, me, other):
     return "sent" if row["requester_id"] == me else "received"
 
 
+# ---------------------------------------------------------------- uploads
+def _extension(filename):
+    name = (filename or "").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    if "." not in name:
+        return ""
+    return name.rsplit(".", 1)[1].strip().lower()
+
+
+def save_upload(file_storage, images_only=False):
+    """
+    Validate and store an uploaded file.
+    Returns (stored_name, original_name, size, kind) or an error response tuple
+    via raising ValueError with a user-facing message.
+    """
+    if file_storage is None or not file_storage.filename:
+        raise ValueError("No file was selected.")
+    original = secure_filename(file_storage.filename) or "file"
+    ext = _extension(file_storage.filename)
+    if images_only and ext not in IMAGE_EXTENSIONS:
+        raise ValueError("Please choose a picture (JPG, PNG, GIF or WebP).")
+    if ext in BLOCKED_EXTENSIONS:
+        raise ValueError("That file type is not allowed.")
+    # Measure size without loading the whole file into memory.
+    file_storage.stream.seek(0, os.SEEK_END)
+    size = file_storage.stream.tell()
+    file_storage.stream.seek(0)
+    if size == 0:
+        raise ValueError("That file is empty.")
+    if size > MAX_UPLOAD_BYTES:
+        raise ValueError("File is too large. The limit is 10 MB.")
+    stored = secrets.token_hex(16) + ("." + ext if ext else "")
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    file_storage.save(os.path.join(UPLOAD_DIR, stored))
+    kind = "image" if ext in IMAGE_EXTENSIONS else "file"
+    return stored, original, size, kind
+
+
+def remove_upload(stored_name):
+    if stored_name and UPLOAD_NAME_RE.match(stored_name):
+        try:
+            os.remove(os.path.join(UPLOAD_DIR, stored_name))
+        except OSError:
+            pass
+
+
+@app.get("/uploads/<name>")
+def serve_upload(name):
+    # Stored names are random hex; anything else (including traversal
+    # attempts) is rejected before touching the filesystem.
+    if not UPLOAD_NAME_RE.match(name):
+        return err("File not found.", 404)
+    path = os.path.join(UPLOAD_DIR, name)
+    if not os.path.isfile(path):
+        return err("File not found.", 404)
+    download = request.args.get("download") == "1"
+    original = secure_filename(request.args.get("name") or "") or name
+    mimetype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+    return send_from_directory(
+        UPLOAD_DIR,
+        name,
+        mimetype=mimetype,
+        as_attachment=download,
+        download_name=original if download else None,
+        max_age=86400,
+    )
+
+
+# ---------------------------------------------------------------- posts
 def post_dict(db, row, me_id):
     like_count = db.execute(
         "SELECT COUNT(*) AS c FROM likes WHERE post_id = ?", (row["id"],)
@@ -258,9 +353,12 @@ def post_dict(db, row, me_id):
     comment_count = db.execute(
         "SELECT COUNT(*) AS c FROM comments WHERE post_id = ?", (row["id"],)
     ).fetchone()["c"]
+    image_name = row["image_name"]
     return {
         "id": row["id"],
         "body": row["body"],
+        "caption": row["body"],
+        "image_url": ("/uploads/" + image_name) if image_name else None,
         "created_at": row["created_at"],
         "author": {
             "id": row["author_id"],
@@ -274,13 +372,13 @@ def post_dict(db, row, me_id):
 
 
 POST_SELECT = (
-    "SELECT p.id, p.body, p.created_at, p.user_id AS author_id, "
+    "SELECT p.id, p.body, p.image_name, p.created_at, p.user_id AS author_id, "
     "u.username AS author_username, u.display_name AS author_name "
     "FROM posts p JOIN users u ON u.id = p.user_id "
 )
 
 
-# ---------------------------------------------------------------- লগইন রেট লিমিট
+# ---------------------------------------------------------------- login rate limit
 _login_fails = {}  # username(lower) -> (fail_count, locked_until)
 _login_lock = threading.Lock()
 MAX_FAILS = 5
@@ -307,10 +405,10 @@ def login_succeeded(username):
         _login_fails.pop(username.lower(), None)
 
 
-# ---------------------------------------------------------------- অথ (সাইনআপ/লগইন)
+# ---------------------------------------------------------------- auth
 @app.get("/")
 def index():
-    return jsonify({"ok": True, "app": "আড্ডা", "status": "running"})
+    return jsonify({"ok": True, "app": "Adda", "status": "running"})
 
 
 @app.post("/api/signup")
@@ -321,19 +419,19 @@ def signup():
     password = data.get("password")
 
     if display_name is None:
-        return err("নাম দাও (সর্বোচ্চ ৫০ অক্ষর)।")
+        return err("Enter your name (up to 50 characters).")
     if not isinstance(username, str) or not USERNAME_RE.match(username.strip()):
-        return err("ইউজারনেম ৩–২০ অক্ষরের হতে হবে — শুধু ইংরেজি অক্ষর, সংখ্যা আর _ চলবে।")
+        return err("Username must be 3-20 characters: letters, numbers and _ only.")
     username = username.strip()
     if not isinstance(password, str) or not (MIN_PASSWORD <= len(password) <= MAX_PASSWORD):
-        return err("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।")
+        return err("Password must be at least 6 characters.")
 
     db = get_db()
     exists = db.execute(
         "SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (username,)
     ).fetchone()
     if exists:
-        return err("এই ইউজারনেমটা আগেই নেওয়া হয়েছে। অন্য একটা দাও।", 409)
+        return err("That username is already taken. Try another one.", 409)
 
     cur = db.execute(
         "INSERT INTO users (username, display_name, password_hash, bio, created_at) "
@@ -352,11 +450,11 @@ def login():
     username = data.get("username")
     password = data.get("password")
     if not isinstance(username, str) or not isinstance(password, str):
-        return err("ইউজারনেম আর পাসওয়ার্ড দুটোই দাও।")
+        return err("Enter both username and password.")
     username = username.strip()
 
     if login_locked(username):
-        return err("অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। ১ মিনিট পরে আবার চেষ্টা করো।", 429)
+        return err("Too many wrong passwords. Try again in 1 minute.", 429)
 
     db = get_db()
     user = db.execute(
@@ -364,7 +462,7 @@ def login():
     ).fetchone()
     if user is None or not check_password_hash(user["password_hash"], password):
         login_failed(username)
-        return err("ইউজারনেম বা পাসওয়ার্ড ভুল।", 401)
+        return err("Wrong username or password.", 401)
 
     login_succeeded(username)
     token = make_session(user["id"])
@@ -395,9 +493,9 @@ def update_me():
     display_name = clean_text(data.get("display_name"), MAX_DISPLAY_NAME)
     bio = data.get("bio", "")
     if display_name is None:
-        return err("নাম দাও (সর্বোচ্চ ৫০ অক্ষর)।")
+        return err("Enter your name (up to 50 characters).")
     if not isinstance(bio, str) or len(bio.strip()) > MAX_BIO:
-        return err("বায়ো সর্বোচ্চ ২০০ অক্ষরের হতে পারে।")
+        return err("Bio can be up to 200 characters.")
     db = get_db()
     db.execute(
         "UPDATE users SET display_name = ?, bio = ? WHERE id = ?",
@@ -408,7 +506,7 @@ def update_me():
     return jsonify({"ok": True, "user": public_user(user)})
 
 
-# ---------------------------------------------------------------- পোস্ট ও ফিড
+# ---------------------------------------------------------------- feed and picture posts
 @app.get("/api/feed")
 @login_required
 def feed():
@@ -431,21 +529,32 @@ def feed():
 @app.post("/api/posts")
 @login_required
 def create_post():
-    body = clean_text(json_body().get("body"), MAX_POST)
-    if body is None:
-        return err("পোস্টে কিছু লিখো (সর্বোচ্চ ২০০০ অক্ষর)।")
+    image = request.files.get("image")
+    if image is None or not image.filename:
+        return err("Add a picture to your post. Text-only posts are not allowed.")
+    caption = clean_text(request.form.get("caption", ""), MAX_CAPTION, required=False)
+    if caption is None:
+        return err("Caption is too long (up to 2000 characters).")
+    try:
+        stored, _original, _size, _kind = save_upload(image, images_only=True)
+    except ValueError as exc:
+        return err(str(exc))
     db = get_db()
-    cur = db.execute(
-        "INSERT INTO posts (user_id, body, created_at) VALUES (?, ?, ?)",
-        (g.user["id"], body, now()),
-    )
-    db.commit()
+    try:
+        cur = db.execute(
+            "INSERT INTO posts (user_id, body, image_name, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (g.user["id"], caption, stored, now()),
+        )
+        db.commit()
+    except Exception:
+        remove_upload(stored)
+        raise
     row = db.execute(POST_SELECT + "WHERE p.id = ?", (cur.lastrowid,)).fetchone()
     return jsonify({"ok": True, "post": post_dict(db, row, g.user["id"])}), 201
 
 
 def visible_post(db, post_id, me_id):
-    """পোস্টটা নিজের বা বন্ধুর হলে রো ফেরত দাও, নাহলে None।"""
     row = db.execute(POST_SELECT + "WHERE p.id = ?", (post_id,)).fetchone()
     if row is None:
         return None
@@ -460,7 +569,7 @@ def toggle_like(post_id):
     db = get_db()
     me_id = g.user["id"]
     if visible_post(db, post_id, me_id) is None:
-        return err("পোস্টটা পাওয়া যায়নি।", 404)
+        return err("Post not found.", 404)
     existing = db.execute(
         "SELECT 1 FROM likes WHERE post_id = ? AND user_id = ?", (post_id, me_id)
     ).fetchone()
@@ -486,7 +595,7 @@ def toggle_like(post_id):
 def list_comments(post_id):
     db = get_db()
     if visible_post(db, post_id, g.user["id"]) is None:
-        return err("পোস্টটা পাওয়া যায়নি।", 404)
+        return err("Post not found.", 404)
     rows = db.execute(
         "SELECT c.id, c.body, c.created_at, u.id AS author_id, "
         "u.username AS author_username, u.display_name AS author_name "
@@ -515,10 +624,10 @@ def list_comments(post_id):
 def add_comment(post_id):
     body = clean_text(json_body().get("body"), MAX_COMMENT)
     if body is None:
-        return err("কমেন্টে কিছু লিখো (সর্বোচ্চ ১০০০ অক্ষর)।")
+        return err("Write a comment (up to 1000 characters).")
     db = get_db()
     if visible_post(db, post_id, g.user["id"]) is None:
-        return err("পোস্টটা পাওয়া যায়নি।", 404)
+        return err("Post not found.", 404)
     cur = db.execute(
         "INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
         (post_id, g.user["id"], body, now()),
@@ -527,7 +636,7 @@ def add_comment(post_id):
     return jsonify({"ok": True, "comment_id": cur.lastrowid}), 201
 
 
-# ---------------------------------------------------------------- বন্ধু
+# ---------------------------------------------------------------- friends
 @app.get("/api/users/search")
 @login_required
 def search_users():
@@ -550,18 +659,21 @@ def search_users():
     return jsonify({"ok": True, "users": users})
 
 
-@app.get("/api/friends")
-@login_required
-def list_friends():
-    db = get_db()
-    me_id = g.user["id"]
-    rows = db.execute(
+def _friends_rows(db, me_id):
+    return db.execute(
         "SELECT u.* FROM friendships f JOIN users u ON u.id = "
         "CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END "
         "WHERE f.status = 'accepted' AND (f.requester_id = ? OR f.addressee_id = ?) "
         "ORDER BY u.display_name",
         (me_id, me_id, me_id),
     ).fetchall()
+
+
+@app.get("/api/friends")
+@login_required
+def list_friends():
+    db = get_db()
+    rows = _friends_rows(db, g.user["id"])
     return jsonify({"ok": True, "friends": [public_user(r) for r in rows]})
 
 
@@ -590,25 +702,24 @@ def send_request():
     data = json_body()
     username = data.get("username")
     if not isinstance(username, str) or not username.strip():
-        return err("কার কাছে রিকোয়েস্ট পাঠাবে, তার ইউজারনেম দাও।")
+        return err("Enter the username of the person you want to add.")
     db = get_db()
     other = db.execute(
         "SELECT * FROM users WHERE username = ? COLLATE NOCASE",
         (username.strip(),),
     ).fetchone()
     if other is None:
-        return err("এই ইউজারনেমে কেউ নেই।", 404)
+        return err("No user with that username.", 404)
     me_id = g.user["id"]
     if other["id"] == me_id:
-        return err("নিজেকে বন্ধু রিকোয়েস্ট পাঠানো যাবে না।")
+        return err("You cannot send a friend request to yourself.")
 
     state = friendship_state(db, me_id, other["id"])
     if state == "friends":
-        return err("তোমরা আগেই বন্ধু।", 409)
+        return err("You are already friends.", 409)
     if state == "sent":
-        return err("রিকোয়েস্ট আগেই পাঠানো হয়েছে।", 409)
+        return err("Request already sent.", 409)
     if state == "received":
-        # উল্টো দিক থেকে রিকোয়েস্ট এসে আছে — গ্রহণ করে নাও।
         db.execute(
             "UPDATE friendships SET status = 'accepted' "
             "WHERE requester_id = ? AND addressee_id = ?",
@@ -637,7 +748,7 @@ def accept_request(request_id):
     )
     db.commit()
     if cur.rowcount == 0:
-        return err("রিকোয়েস্টটা পাওয়া যায়নি।", 404)
+        return err("Request not found.", 404)
     return jsonify({"ok": True, "friendship": "friends"})
 
 
@@ -652,11 +763,11 @@ def decline_request(request_id):
     )
     db.commit()
     if cur.rowcount == 0:
-        return err("রিকোয়েস্টটা পাওয়া যায়নি।", 404)
+        return err("Request not found.", 404)
     return jsonify({"ok": True})
 
 
-# ---------------------------------------------------------------- প্রোফাইল
+# ---------------------------------------------------------------- profile
 @app.get("/api/users/<username>")
 @login_required
 def user_profile(username):
@@ -665,7 +776,7 @@ def user_profile(username):
         "SELECT * FROM users WHERE username = ? COLLATE NOCASE", (username,)
     ).fetchone()
     if other is None:
-        return err("এই ইউজারনেমে কেউ নেই।", 404)
+        return err("No user with that username.", 404)
     me_id = g.user["id"]
     state = friendship_state(db, me_id, other["id"])
     posts = []
@@ -681,41 +792,72 @@ def user_profile(username):
     return jsonify({"ok": True, "profile": profile, "posts": posts})
 
 
-# ---------------------------------------------------------------- মেসেজ
+# ---------------------------------------------------------------- messages
+def message_dict(row, me_id):
+    attachment = None
+    if row["attachment_name"]:
+        attachment = {
+            "type": row["attachment_type"] or "file",
+            "url": "/uploads/" + row["attachment_name"],
+            "name": row["attachment_original"] or "file",
+            "size": row["attachment_size"],
+        }
+    return {
+        "id": row["id"],
+        "body": row["body"],
+        "created_at": row["created_at"],
+        "mine": row["sender_id"] == me_id,
+        "attachment": attachment,
+        "delivered_at": row["delivered_at"],
+        "seen_at": row["seen_at"],
+    }
+
+
+def _mark_delivered(db, me_id):
+    db.execute(
+        "UPDATE messages SET delivered_at = ? "
+        "WHERE receiver_id = ? AND delivered_at IS NULL",
+        (now(), me_id),
+    )
+
+
 @app.get("/api/conversations")
 @login_required
 def conversations():
-    """বন্ধুদের তালিকা + প্রত্যেকের সাথে শেষ মেসেজ।"""
+    """Friend list with last message, unread count; marks incoming delivered."""
     db = get_db()
     me_id = g.user["id"]
-    friends = db.execute(
-        "SELECT u.* FROM friendships f JOIN users u ON u.id = "
-        "CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END "
-        "WHERE f.status = 'accepted' AND (f.requester_id = ? OR f.addressee_id = ?) "
-        "ORDER BY u.display_name",
-        (me_id, me_id, me_id),
-    ).fetchall()
+    _mark_delivered(db, me_id)
+    db.commit()
     result = []
-    for f in friends:
+    for f in _friends_rows(db, me_id):
         last = db.execute(
-            "SELECT body, created_at, sender_id FROM messages WHERE "
+            "SELECT * FROM messages WHERE "
             "(sender_id = ? AND receiver_id = ?) OR "
             "(sender_id = ? AND receiver_id = ?) "
             "ORDER BY created_at DESC, id DESC LIMIT 1",
             (me_id, f["id"], f["id"], me_id),
         ).fetchone()
+        unread = db.execute(
+            "SELECT COUNT(*) AS c FROM messages "
+            "WHERE sender_id = ? AND receiver_id = ? AND seen_at IS NULL",
+            (f["id"], me_id),
+        ).fetchone()["c"]
         entry = public_user(f)
+        entry["unread_count"] = unread
         entry["last_message"] = (
             {
                 "body": last["body"],
                 "created_at": last["created_at"],
                 "mine": last["sender_id"] == me_id,
+                "attachment_type": last["attachment_type"],
+                "delivered_at": last["delivered_at"],
+                "seen_at": last["seen_at"],
             }
             if last
             else None
         )
         result.append(entry)
-    # যাদের সাথে সম্প্রতি কথা হয়েছে তারা উপরে
     result.sort(
         key=lambda e: e["last_message"]["created_at"] if e["last_message"] else 0,
         reverse=True,
@@ -728,9 +870,9 @@ def _friend_or_error(db, username, me_id):
         "SELECT * FROM users WHERE username = ? COLLATE NOCASE", (username,)
     ).fetchone()
     if other is None:
-        return None, err("এই ইউজারনেমে কেউ নেই।", 404)
+        return None, err("No user with that username.", 404)
     if not are_friends(db, me_id, other["id"]) or other["id"] == me_id:
-        return None, err("শুধু বন্ধুদের মেসেজ পাঠানো যাবে।", 403)
+        return None, err("You can only message your friends.", 403)
     return other, None
 
 
@@ -742,6 +884,14 @@ def list_messages(username):
     other, error = _friend_or_error(db, username, me_id)
     if error:
         return error
+    # Opening the thread: their messages to me are delivered and seen.
+    ts = now()
+    db.execute(
+        "UPDATE messages SET delivered_at = COALESCE(delivered_at, ?), seen_at = ? "
+        "WHERE sender_id = ? AND receiver_id = ? AND seen_at IS NULL",
+        (ts, ts, other["id"], me_id),
+    )
+    db.commit()
     after = request.args.get("after", type=int) or 0
     rows = db.execute(
         "SELECT * FROM messages WHERE id > ? AND "
@@ -750,65 +900,77 @@ def list_messages(username):
         "ORDER BY created_at ASC, id ASC LIMIT 200",
         (after, me_id, other["id"], other["id"], me_id),
     ).fetchall()
-    messages = [
-        {
-            "id": r["id"],
-            "body": r["body"],
-            "created_at": r["created_at"],
-            "mine": r["sender_id"] == me_id,
-        }
-        for r in rows
-    ]
     return jsonify(
-        {"ok": True, "with": public_user(other), "messages": messages}
+        {
+            "ok": True,
+            "with": public_user(other),
+            "messages": [message_dict(r, me_id) for r in rows],
+        }
     )
 
 
 @app.post("/api/messages/<username>")
 @login_required
 def send_message(username):
-    body = clean_text(json_body().get("body"), MAX_MESSAGE)
-    if body is None:
-        return err("মেসেজে কিছু লিখো (সর্বোচ্চ ২০০০ অক্ষর)।")
     db = get_db()
     me_id = g.user["id"]
     other, error = _friend_or_error(db, username, me_id)
     if error:
         return error
-    cur = db.execute(
-        "INSERT INTO messages (sender_id, receiver_id, body, created_at) "
-        "VALUES (?, ?, ?, ?)",
-        (me_id, other["id"], body, now()),
-    )
-    db.commit()
-    return (
-        jsonify(
-            {
-                "ok": True,
-                "message": {
-                    "id": cur.lastrowid,
-                    "body": body,
-                    "created_at": now(),
-                    "mine": True,
-                },
-            }
-        ),
-        201,
-    )
+
+    upload = request.files.get("file") or request.files.get("image")
+    if request.files:
+        raw_body = request.form.get("body", "")
+    else:
+        raw_body = json_body().get("body", "")
+    body = clean_text(raw_body, MAX_MESSAGE, required=False)
+    if body is None:
+        return err("Message is too long (up to 2000 characters).")
+
+    stored = original = size = kind = None
+    if upload is not None and upload.filename:
+        try:
+            stored, original, size, kind = save_upload(upload, images_only=False)
+        except ValueError as exc:
+            return err(str(exc))
+    elif not body:
+        return err("Write a message or attach a picture or file.")
+
+    try:
+        cur = db.execute(
+            "INSERT INTO messages (sender_id, receiver_id, body, created_at, "
+            "attachment_name, attachment_original, attachment_size, attachment_type) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (me_id, other["id"], body, now(), stored, original, size, kind),
+        )
+        db.commit()
+    except Exception:
+        remove_upload(stored)
+        raise
+    row = db.execute(
+        "SELECT * FROM messages WHERE id = ?", (cur.lastrowid,)
+    ).fetchone()
+    return jsonify({"ok": True, "message": message_dict(row, me_id)}), 201
 
 
+# ---------------------------------------------------------------- errors
 @app.errorhandler(404)
 def not_found(_e):
-    return err("পাওয়া যায়নি।", 404)
+    return err("Not found.", 404)
 
 
 @app.errorhandler(405)
 def method_not_allowed(_e):
-    return err("এই পদ্ধতিতে হবে না।", 405)
+    return err("Method not allowed.", 405)
 
 
-init_db()  # WSGI (PythonAnywhere) import-এর সময়ও টেবিল তৈরি হবে
+@app.errorhandler(413)
+def too_large(_e):
+    return err("File is too large. The limit is 10 MB.", 413)
+
+
+init_db()  # also create tables/uploads when imported by WSGI (PythonAnywhere)
 
 if __name__ == "__main__":
-    print("আড্ডা সার্ভার চলছে: http://127.0.0.1:%d" % PORT)
+    print("Adda server running: http://127.0.0.1:%d" % PORT)
     app.run(host="0.0.0.0", port=PORT, threaded=True)
