@@ -1,13 +1,11 @@
 "use strict";
 // Adda service worker: cache the app shell only.
 // API calls and uploads are always network-only, never cached.
-var CACHE_NAME = "adda-shell-v1";
+var CACHE_NAME = "adda-shell-v2";
 var SHELL_FILES = [
   "./",
   "./index.html",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
+  "./manifest.json"
 ];
 
 self.addEventListener("install", function (event) {
