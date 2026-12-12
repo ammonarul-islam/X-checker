@@ -206,7 +206,6 @@
   .backend-status.bad{color:var(--susp);border-color:var(--susp);background:var(--susp-bg)}
   .backend-status.bad .sdot{background:var(--susp)}
   .backend-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .conn-src{position:absolute;top:14px;left:16px;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--muted);display:none}
   .results-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px}
   .results-tools .search-wrap{flex:1;min-width:200px;position:relative}
   .results-tools input[type="search"]{width:100%;border:1px solid var(--field-border);border-radius:999px;background:var(--field);color:var(--text);padding:10px 14px 10px 38px;font:inherit;font-size:14px;outline:none;min-height:42px}
@@ -226,7 +225,6 @@
 </style>
 </head>
 <body>
-<span class="conn-src" id="connSrc"></span>
 <main class="wrap">
 
 <header>
@@ -811,25 +809,14 @@
     var pill = $("backendStatus"), txt = $("backendStatusText");
     if(!pill || !txt) return;
     pill.classList.remove("ok"); pill.classList.remove("bad");
-    var src = $("connSrc");
     if(state === "ok" || state === "browser"){
       pill.classList.add("ok");
       txt.textContent = "Online";
-      if(src){
-        if(state === "ok" && backendBase){
-          src.textContent = backendBase.indexOf("https://") === 0 ? "Tunnel" : "My phone";
-          src.style.display = "inline-block";
-        } else {
-          src.style.display = "none";
-        }
-      }
     } else if(state === "bad"){
       pill.classList.add("bad");
       txt.textContent = "Offline";
-      if(src) src.style.display = "none";
     } else {
       txt.textContent = "Offline";
-      if(src) src.style.display = "none";
     }
   }
   function probeBackend(){
