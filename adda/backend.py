@@ -164,6 +164,14 @@ def init_db():
             media_type TEXT NOT NULL DEFAULT 'image',
             created_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS story_reactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            reaction TEXT NOT NULL CHECK (reaction IN ('like', 'love', 'haha', 'sad')),
+            created_at INTEGER NOT NULL,
+            UNIQUE (story_id, user_id)
+        );
         """
     )
     # Backward-compatible additions for databases created by the old version.
@@ -891,6 +899,7 @@ def send_message(username):
 # never fills up. Cleanup is lazy (no cron): it runs at startup and on
 # every story fetch/create.
 STORY_TTL = 24 * 60 * 60
+STORY_REACTIONS = ("like", "love", "haha", "sad")
 
 
 def cleanup_stories(db):
@@ -900,10 +909,34 @@ def cleanup_stories(db):
     ).fetchall()
     if not rows:
         return
+    # Explicitly remove reactions too; this also works on connections
+    # where SQLite foreign-key enforcement has not been enabled.
+    db.execute(
+        "DELETE FROM story_reactions WHERE story_id IN "
+        "(SELECT id FROM stories WHERE created_at <= ?)",
+        (cutoff,),
+    )
     db.execute("DELETE FROM stories WHERE created_at <= ?", (cutoff,))
     db.commit()
     for r in rows:
         remove_upload(r["image_name"])
+
+
+def _empty_reaction_counts():
+    return {reaction: 0 for reaction in STORY_REACTIONS}
+
+
+def _story_reaction_counts(db, story_id):
+    counts = _empty_reaction_counts()
+    rows = db.execute(
+        "SELECT reaction, COUNT(*) AS c FROM story_reactions "
+        "WHERE story_id = ? GROUP BY reaction",
+        (story_id,),
+    ).fetchall()
+    for r in rows:
+        if r["reaction"] in counts:
+            counts[r["reaction"]] = r["c"]
+    return counts
 
 
 @app.post("/api/stories")
@@ -954,6 +987,9 @@ def create_story():
                 "media_url": "/uploads/" + row["image_name"],
                 "media_type": row["media_type"],
                 "created_at": row["created_at"],
+                "my_reaction": None,
+                "reactions": _empty_reaction_counts(),
+                "reacted_by": [],
             },
         }
     ), 201
@@ -982,6 +1018,41 @@ def list_stories():
         ")) ORDER BY s.created_at ASC, s.id ASC",
         (cutoff, me_id, me_id, me_id),
     ).fetchall()
+    # Reaction summary for exactly the stories being returned. The detailed
+    # reacted-by list is only exposed on the owner's own stories below.
+    reaction_data = {}
+    if rows:
+        story_ids = [r["story_id"] for r in rows]
+        placeholders = ",".join("?" for _ in story_ids)
+        reaction_rows = db.execute(
+            "SELECT sr.story_id, sr.user_id, sr.reaction, "
+            "u.username, u.display_name, u.avatar_name "
+            "FROM story_reactions sr JOIN users u ON u.id = sr.user_id "
+            "WHERE sr.story_id IN (%s) "
+            "ORDER BY sr.created_at ASC, sr.id ASC" % placeholders,
+            story_ids,
+        ).fetchall()
+        for rr in reaction_rows:
+            data = reaction_data.setdefault(
+                rr["story_id"],
+                {
+                    "my_reaction": None,
+                    "reactions": _empty_reaction_counts(),
+                    "reacted_by": [],
+                },
+            )
+            if rr["reaction"] in data["reactions"]:
+                data["reactions"][rr["reaction"]] += 1
+            if rr["user_id"] == me_id:
+                data["my_reaction"] = rr["reaction"]
+            data["reacted_by"].append(
+                {
+                    "display_name": rr["display_name"],
+                    "username": rr["username"],
+                    "avatar_url": avatar_url_of(rr),
+                    "reaction": rr["reaction"],
+                }
+            )
     groups = {}
     order = []
     for r in rows:
@@ -999,15 +1070,26 @@ def list_stories():
                 "stories": [],
             }
             order.append(uid)
-        groups[uid]["stories"].append(
+        reactions = reaction_data.get(
+            r["story_id"],
             {
-                "id": r["story_id"],
-                "image_url": "/uploads/" + r["image_name"],
-                "media_url": "/uploads/" + r["image_name"],
-                "media_type": r["media_type"] or "image",
-                "created_at": r["story_created_at"],
-            }
+                "my_reaction": None,
+                "reactions": _empty_reaction_counts(),
+                "reacted_by": [],
+            },
         )
+        story = {
+            "id": r["story_id"],
+            "image_url": "/uploads/" + r["image_name"],
+            "media_url": "/uploads/" + r["image_name"],
+            "media_type": r["media_type"] or "image",
+            "created_at": r["story_created_at"],
+            "my_reaction": reactions["my_reaction"],
+            "reactions": reactions["reactions"],
+        }
+        if uid == me_id:
+            story["reacted_by"] = reactions["reacted_by"]
+        groups[uid]["stories"].append(story)
     result = [groups[uid] for uid in order]
     result.sort(
         key=lambda grp: (
@@ -1017,6 +1099,63 @@ def list_stories():
         reverse=True,
     )
     return jsonify({"ok": True, "groups": result})
+
+
+@app.post("/api/stories/<int:story_id>/react")
+@login_required
+def react_to_story(story_id):
+    """Toggle/change the caller's Like/Love/Haha/Sad reaction to a story."""
+    reaction = json_body().get("reaction")
+    if reaction not in STORY_REACTIONS:
+        return err("Choose a valid reaction.")
+    db = get_db()
+    cleanup_stories(db)
+    story = db.execute(
+        "SELECT * FROM stories WHERE id = ? AND created_at > ?",
+        (story_id, now() - STORY_TTL),
+    ).fetchone()
+    if story is None:
+        return err("Story not found.", 404)
+    me_id = g.user["id"]
+    if story["user_id"] == me_id:
+        return err("You cannot react to your own story.", 403)
+    if not are_friends(db, me_id, story["user_id"]):
+        return err("You can only react to your friends' stories.", 403)
+
+    existing = db.execute(
+        "SELECT reaction FROM story_reactions "
+        "WHERE story_id = ? AND user_id = ?",
+        (story_id, me_id),
+    ).fetchone()
+    if existing is not None and existing["reaction"] == reaction:
+        db.execute(
+            "DELETE FROM story_reactions WHERE story_id = ? AND user_id = ?",
+            (story_id, me_id),
+        )
+        current = None
+    elif existing is not None:
+        db.execute(
+            "UPDATE story_reactions SET reaction = ?, created_at = ? "
+            "WHERE story_id = ? AND user_id = ?",
+            (reaction, now(), story_id, me_id),
+        )
+        current = reaction
+    else:
+        db.execute(
+            "INSERT INTO story_reactions "
+            "(story_id, user_id, reaction, created_at) VALUES (?, ?, ?, ?)",
+            (story_id, me_id, reaction, now()),
+        )
+        current = reaction
+    db.commit()
+    return jsonify(
+        {
+            "ok": True,
+            "story_id": story_id,
+            "my_reaction": current,
+            "reactions": _story_reaction_counts(db, story_id),
+        }
+    )
 
 
 # ---------------------------------------------------------------- errors

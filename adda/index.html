@@ -210,9 +210,73 @@
     position: absolute; left: 16px; right: 16px; top: 45%; text-align: center;
     color: #fff; font-size: 15px;
   }
-  .story-tap { position: absolute; top: 100px; bottom: 0; width: 35%; border: 0; background: transparent; padding: 0; }
+  .story-tap { position: absolute; top: 100px; bottom: 84px; width: 35%; border: 0; background: transparent; padding: 0; }
   .story-tap.prev { left: 0; }
   .story-tap.next { right: 0; }
+  .story-reactions {
+    position: relative; z-index: 4; min-height: 84px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,.48));
+  }
+  .story-reaction-btn {
+    position: relative; width: 54px; height: 54px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.14);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 29px; line-height: 1; padding: 0;
+    transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+  }
+  .story-reaction-btn:active { transform: scale(1.18); }
+  .story-reaction-btn.selected {
+    background: rgba(255,255,255,.94); transform: scale(1.14);
+    box-shadow: 0 4px 18px rgba(0,0,0,.35);
+  }
+  .story-reaction-btn:disabled { opacity: .72; }
+  .story-reaction-count {
+    position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px;
+    padding: 0 5px; border-radius: 10px; background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700; display: inline-flex;
+    align-items: center; justify-content: center;
+  }
+  .story-reaction-btn.pop { animation: storyReactionPop .45s ease; }
+  @keyframes storyReactionPop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.38) translateY(-5px); }
+    100% { transform: scale(1.14); }
+  }
+  .story-floating-reaction {
+    position: absolute; left: 50%; bottom: 92px; z-index: 5;
+    font-size: 46px; line-height: 1; pointer-events: none;
+    text-shadow: 0 3px 14px rgba(0,0,0,.45);
+    animation: storyReactionFloat 1.6s ease-out forwards;
+  }
+  @keyframes storyReactionFloat {
+    0% { opacity: 0; transform: translate(-50%, 12px) scale(.55) rotate(-5deg); }
+    16% { opacity: 1; transform: translate(-50%, 0) scale(1.18) rotate(3deg); }
+    100% {
+      opacity: 0;
+      transform: translate(calc(-50% + var(--drift, 0px)), -46vh) scale(1.35) rotate(-4deg);
+    }
+  }
+  .story-reacted-by {
+    width: 100%; display: flex; gap: 8px; overflow-x: auto; padding: 2px;
+    scrollbar-width: none;
+  }
+  .story-reacted-by::-webkit-scrollbar { display: none; }
+  .story-reacted-chip {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px;
+    max-width: 190px; padding: 5px 10px 5px 5px; border-radius: 999px;
+    background: rgba(255,255,255,.16); color: #fff; font-size: 13px; font-weight: 600;
+  }
+  .story-reacted-chip .who {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .story-reacted-chip .emoji { font-size: 19px; line-height: 1; }
+  .story-no-reactions { color: rgba(255,255,255,.78); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) {
+    .story-floating-reaction, .story-reaction-btn.pop { animation: none; }
+    .story-floating-reaction { opacity: 0; }
+  }
 
   h2.section { font-size: 20px; margin: 16px 2px 8px; }
   h2.section:first-child { margin-top: 4px; }
@@ -569,6 +633,7 @@
       <video id="storyVideo" class="hidden" playsinline preload="auto"></video>
       <div class="story-error hidden" id="storyError"></div>
     </div>
+    <div id="storyReactions" class="story-reactions" aria-label="Story reactions"></div>
     <button class="story-tap prev" id="storyPrev" aria-label="Previous story"></button>
     <button class="story-tap next" id="storyNext" aria-label="Next story"></button>
   </div>
@@ -1203,6 +1268,105 @@ function stopStoryVideo() {
   try { v.load(); } catch (e) { /* ignore */ }
   v.classList.add("hidden");
 }
+var STORY_REACTION_ORDER = ["like", "love", "haha", "sad"];
+var STORY_REACTION_EMOJI = {
+  like: "👍", love: "❤️", haha: "😂", sad: "😢"
+};
+var STORY_REACTION_LABEL = {
+  like: "Like", love: "Love", haha: "Haha", sad: "Sad"
+};
+function floatStoryReaction(emoji) {
+  var view = document.querySelector(".story-view");
+  if (!view) return;
+  var el = document.createElement("span");
+  el.className = "story-floating-reaction";
+  el.textContent = emoji;
+  el.style.setProperty("--drift", Math.round(Math.random() * 90 - 45) + "px");
+  view.appendChild(el);
+  setTimeout(function () {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }, 1700);
+}
+function currentViewerStoryId() {
+  var group = storiesCache[viewerGroup];
+  var story = group && group.stories[viewerIndex];
+  return story ? story.id : null;
+}
+function renderStoryReactions(group, story) {
+  var box = $("storyReactions");
+  if (!box || !group || !story) return;
+  if (group.user.id === me.id) {
+    var reactedBy = story.reacted_by || [];
+    if (!reactedBy.length) {
+      box.innerHTML = '<span class="story-no-reactions">No reactions yet</span>';
+      return;
+    }
+    box.innerHTML = '<div class="story-reacted-by">' + reactedBy.map(function (r) {
+      return '<span class="story-reacted-chip">' +
+        avatarHtml({
+          display_name: r.display_name,
+          username: r.username,
+          avatar_url: r.avatar_url
+        }, "tiny") +
+        '<span class="who">' + esc(r.display_name) + '</span>' +
+        '<span class="emoji">' +
+          (STORY_REACTION_EMOJI[r.reaction] || "") + '</span></span>';
+    }).join("") + '</div>';
+    return;
+  }
+  var counts = story.reactions || {};
+  box.innerHTML = STORY_REACTION_ORDER.map(function (reaction) {
+    var selected = story.my_reaction === reaction;
+    var count = counts[reaction] || 0;
+    return '<button type="button" class="story-reaction-btn' +
+      (selected ? ' selected' : '') + '" data-story-reaction="' + reaction +
+      '" aria-label="' + STORY_REACTION_LABEL[reaction] +
+      '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
+      STORY_REACTION_EMOJI[reaction] +
+      (count ? '<span class="story-reaction-count">' + count + '</span>' : '') +
+      '</button>';
+  }).join("");
+  box.querySelectorAll("[data-story-reaction]").forEach(function (btn) {
+    btn.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      sendStoryReaction(group, story, btn.getAttribute("data-story-reaction"), btn);
+    });
+  });
+}
+function sendStoryReaction(group, story, reaction, btn) {
+  if (!btn || btn.disabled) return;
+  var removing = story.my_reaction === reaction;
+  if (!removing) floatStoryReaction(STORY_REACTION_EMOJI[reaction]);
+  btn.classList.add("pop");
+  var buttons = $("storyReactions").querySelectorAll("[data-story-reaction]");
+  buttons.forEach(function (b) { b.disabled = true; });
+  api("/api/stories/" + story.id + "/react", {
+    method: "POST",
+    body: { reaction: reaction }
+  }).then(function (d) {
+    story.my_reaction = d.my_reaction;
+    story.reactions = d.reactions || {};
+    storiesCache.forEach(function (g) {
+      g.stories.forEach(function (s) {
+        if (s.id === story.id) {
+          s.my_reaction = d.my_reaction;
+          s.reactions = d.reactions || {};
+        }
+      });
+    });
+    if (currentViewerStoryId() === story.id) {
+      renderStoryReactions(group, story);
+      var selected = $("storyReactions").querySelector(
+        '[data-story-reaction="' + reaction + '"]'
+      );
+      if (selected && d.my_reaction === reaction) selected.classList.add("pop");
+    }
+  }).catch(function (e) {
+    if (currentViewerStoryId() === story.id) renderStoryReactions(group, story);
+    alert(e.message);
+  });
+}
 function openStoryViewer(username) {
   var idx = -1;
   storiesCache.forEach(function (g, i) {
@@ -1219,6 +1383,9 @@ function closeStoryViewer() {
   $("storyOverlay").classList.add("hidden");
   if (viewerTimer) { clearTimeout(viewerTimer); viewerTimer = null; }
   stopStoryVideo();
+  document.querySelectorAll(".story-floating-reaction").forEach(function (el) {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  });
   $("storyError").classList.add("hidden");
   storiesSig = "";  // re-render rings so seen state shows
   renderStoriesRows();
@@ -1234,6 +1401,7 @@ function renderStory() {
   $("storyName").textContent = group.user.id === me.id ? "Your story" : group.user.display_name;
   var ago = fmtTime(story.created_at);
   $("storyTime").textContent = ago === "now" ? "Just now" : ago + " ago";
+  renderStoryReactions(group, story);
   $("storyProgress").innerHTML = group.stories.map(function (_s, i) {
     return '<span class="seg' + (i < viewerIndex ? " done" : "") + '"><i></i></span>';
   }).join("");
