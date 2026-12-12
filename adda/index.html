@@ -281,6 +281,14 @@
     color: var(--muted); font-size: 12px; padding: 3px 4px 0; min-height: 20px;
   }
   #receiptLine svg { width: 16px; height: 16px; fill: var(--accent); }
+  .msg-row.pending .bubble, .msg-row.pending .file-chip { opacity: .65; }
+  .msg-row.pending .msg-media img { opacity: .75; }
+  .send-state { text-align: right; color: var(--muted); font-size: 12px; padding: 2px 4px 4px; }
+  .send-state.failed { color: var(--error); }
+  .send-state button {
+    border: 0; background: transparent; color: var(--accent);
+    font-weight: 700; font-size: 12px; padding: 2px 4px;
+  }
   #composerBar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--surface);
     border-top: 1px solid var(--border); padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
@@ -292,46 +300,6 @@
   }
   #sendBtn { display: none; }
   #sendBtn.ready { display: inline-flex; }
-
-  /* feed / posts */
-  .composer-bar { display: flex; align-items: center; gap: 10px; }
-  .composer-pill {
-    flex: 1; min-width: 0; border: 0; text-align: left; background: var(--surface-2);
-    color: var(--muted); border-radius: 22px; padding: 11px 16px; font-size: 16px;
-  }
-  .photo-btn {
-    border: 0; background: transparent; padding: 2px 4px; color: var(--muted);
-    display: flex; flex-direction: column; align-items: center; gap: 1px;
-    font-size: 12px; font-weight: 600; flex: 0 0 auto;
-  }
-  .photo-btn svg { width: 28px; height: 28px; fill: #45bd62; }
-  .composer-preview { margin-top: 10px; }
-  .composer-preview img { max-width: 100%; max-height: 320px; border-radius: 12px; display: block; }
-  .composer textarea {
-    width: 100%; border: 0; padding: 6px 2px; font-size: 16px; resize: vertical; min-height: 42px;
-  }
-  .composer .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  .composer .row .grow { flex: 1; }
-  .post { border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; overflow: hidden; background: var(--card); }
-  .post-head { display: flex; align-items: center; gap: 10px; padding: 11px 12px 8px; }
-  .post-author { font-weight: 700; }
-  .post-time { color: var(--muted); font-size: 13px; }
-  .post-caption { padding: 0 12px 10px; white-space: pre-wrap; word-break: break-word; }
-  .post-img { display: block; width: 100%; max-height: 560px; object-fit: cover; background: var(--surface-2); }
-  .post-meta { padding: 8px 12px 0; color: var(--muted); font-size: 14px; }
-  .post-actions { display: flex; margin: 6px 8px 8px; border-top: 1px solid var(--border); padding-top: 4px; }
-  .post-actions button {
-    flex: 1; border: 0; background: transparent; padding: 8px; border-radius: 8px;
-    font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px;
-  }
-  .post-actions button svg { width: 19px; height: 19px; fill: currentColor; }
-  .post-actions button.liked { color: var(--accent); }
-  .comments { border-top: 1px solid var(--border); padding: 10px 12px; }
-  .comment { display: flex; gap: 8px; margin-bottom: 10px; }
-  .comment .bubble { max-width: 88%; border-radius: 16px; padding: 7px 12px; }
-  .comment .who { font-weight: 700; font-size: 14px; }
-  .comment-form { display: flex; gap: 8px; align-items: center; }
-  .comment-form input { flex: 1; border: 0; background: var(--surface-2); border-radius: 20px; padding: 9px 14px; }
 
   /* friends: friend-request rows like the Facebook app */
   .request-row { display: flex; gap: 14px; padding: 12px 2px; }
@@ -360,41 +328,15 @@
   .field input, .field textarea {
     width: 100%; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
   }
-  .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-  .photo-grid img {
-    width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: pointer;
-    background: var(--surface-2); border-radius: 4px;
-  }
   .empty-box { text-align: center; color: var(--muted); padding: 26px 16px; }
 
-  /* post detail overlay */
-  #postOverlay {
-    position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55);
-    overflow-y: auto; padding: 18px 10px;
-  }
-  #postOverlay .sheet { max-width: 600px; margin: 0 auto; }
-  #postOverlay .close-row { text-align: right; margin-bottom: 8px; }
-
-  /* feed / friends polish + settings */
+  /* friends polish + settings */
   .card { border-radius: 16px; padding: 14px; margin-bottom: 14px; box-shadow: var(--shadow); }
   h2.section { margin: 18px 2px 10px; }
   .person { gap: 12px; padding: 10px 2px; }
   .person .name { font-size: 16px; line-height: 1.25; }
   .person .btn { white-space: nowrap; }
-  .search-row input, .comment-form input, #msgInput { min-width: 0; }
-  .post { border-radius: 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
-  .post-head { gap: 11px; padding: 12px 14px 9px; }
-  .post-author { font-size: 16px; line-height: 1.25; }
-  .post-author a { color: var(--text); }
-  .post-time { line-height: 1.3; }
-  .post-caption { padding: 0 14px 11px; }
-  .post-meta { padding: 9px 14px 0; }
-  .post-actions { gap: 4px; margin: 7px 10px 9px; padding-top: 5px; }
-  .post-actions button { border-radius: 9px; }
-  .post-actions button:active { background: var(--surface-2); }
-  .comments { padding: 12px 14px; }
-  .comment { align-items: flex-start; }
-  .composer textarea { background: transparent; }
+  .search-row input, #msgInput { min-width: 0; }
   .field input, .field textarea { background: var(--input-bg); }
   .profile-head { padding: 22px 14px; }
   .empty-box { padding: 28px 18px; line-height: 1.55; }
@@ -462,16 +404,13 @@
   <header id="topbar">
     <div class="topbar-row"><span class="logo">Adda</span></div>
     <nav id="tabBar">
-      <button data-view="feed" class="active" aria-label="Feed">
-        <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <button data-view="chats" class="active" aria-label="Messages">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.14 2 11.25c0 2.92 1.47 5.5 3.75 7.13V22l3.4-1.87c.9.25 1.85.38 2.85.38 5.52 0 10-4.14 10-9.26S17.52 2 12 2zm1.06 12.44-2.6-2.78-5.08 2.78 5.6-5.94 2.66 2.78 4.98-2.78-5.56 5.94z"/></svg>
+        <span class="nav-badge hidden" id="chatsBadge"></span>
       </button>
       <button data-view="friends" aria-label="Friends">
         <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
         <span class="nav-badge hidden" id="friendsBadge"></span>
-      </button>
-      <button data-view="chats" aria-label="Messages">
-        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.14 2 11.25c0 2.92 1.47 5.5 3.75 7.13V22l3.4-1.87c.9.25 1.85.38 2.85.38 5.52 0 10-4.14 10-9.26S17.52 2 12 2zm1.06 12.44-2.6-2.78-5.08 2.78 5.6-5.94 2.66 2.78 4.98-2.78-5.56 5.94z"/></svg>
-        <span class="nav-badge hidden" id="chatsBadge"></span>
       </button>
       <button data-view="profile" aria-label="Profile">
         <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
@@ -481,7 +420,7 @@
 
   <main>
     <!-- Messages -->
-    <div id="view-chats" class="hidden">
+    <div id="view-chats">
       <h1 class="page-title">Messages</h1>
       <div class="stories-row" id="storiesRowChats"></div>
       <div class="search-row" style="margin:0 0 8px">
@@ -521,34 +460,6 @@
       <div class="card" id="requestsCard"><p class="muted">Loading...</p></div>
       <h2 class="section">Your friends</h2>
       <div class="card" id="friendsCard"><p class="muted">Loading...</p></div>
-    </div>
-
-    <!-- Feed -->
-    <div id="view-feed">
-      <div class="card composer">
-        <div class="composer-bar">
-          <span id="composerAvatar"></span>
-          <button class="composer-pill" id="composerPill">What's on your mind?</button>
-          <button class="photo-btn" id="pickPostPhoto">
-            <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
-            <span>Photo</span>
-          </button>
-        </div>
-        <p class="error" id="postError"></p>
-        <div id="composerExpand" class="hidden">
-          <textarea id="postCaption" placeholder="Write a caption (optional)"></textarea>
-          <div class="composer-preview hidden" id="postPreviewWrap">
-            <img id="postPreview" alt="Selected picture" />
-          </div>
-          <div class="row">
-            <span class="grow"></span>
-            <button class="btn btn-primary" id="postBtn" disabled>Post</button>
-          </div>
-        </div>
-        <input type="file" id="postPhotoInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" />
-      </div>
-      <div class="stories-row" id="storiesRowFeed"></div>
-      <div id="feedList"></div>
     </div>
 
     <!-- My profile -->
@@ -598,8 +509,6 @@
         </div>
         <button class="btn btn-logout" id="logoutBtn">Log out</button>
       </div>
-      <h2 class="section">My photos</h2>
-      <div id="myPosts"></div>
     </div>
 
     <!-- Another user's profile -->
@@ -612,8 +521,6 @@
         <p class="bio" id="userBio"></p>
         <div id="userActions" style="margin-top:12px"></div>
       </div>
-      <h2 class="section">Photos</h2>
-      <div id="userPosts"></div>
     </div>
   </main>
 
@@ -659,13 +566,6 @@
 </div>
 <input type="file" id="storyInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" />
 
-<div id="postOverlay" class="hidden">
-  <div class="sheet">
-    <div class="close-row"><button class="btn btn-small" id="postOverlayClose">Close</button></div>
-    <div id="postOverlayBody"></div>
-  </div>
-</div>
-
 <script>
 "use strict";
 // Backend address is fixed in code and never shown on the page.
@@ -673,8 +573,8 @@ var BACKEND_BASES = ["https://ammonarul.pythonanywhere.com", "http://127.0.0.1:5
 var backendBase = null;
 var token = localStorage.getItem("adda-token") || "";
 var me = null;
-var currentView = "feed";
-var prevView = "feed";
+var currentView = "chats";
+var prevView = "chats";
 var threadUser = null;
 var threadMessages = [];
 var pollTimer = null;
@@ -787,13 +687,13 @@ document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
 applyTheme(document.documentElement.getAttribute("data-theme") || "light", false);
 
 // ---------------------------------------------------------------- views
-var TAB_VIEWS = ["feed", "friends", "chats", "profile"];
+var TAB_VIEWS = ["chats", "friends", "profile"];
 function showView(name) {
   if (TAB_VIEWS.indexOf(currentView) >= 0 && name !== currentView) {
     prevView = currentView;
   }
   currentView = name;
-  ["chats", "thread", "friends", "feed", "profile", "user"].forEach(function (v) {
+  ["chats", "thread", "friends", "profile", "user"].forEach(function (v) {
     $("view-" + v).classList.toggle("hidden", v !== name);
   });
   document.querySelectorAll("#tabBar button").forEach(function (b) {
@@ -805,7 +705,6 @@ function showView(name) {
   if (name !== "thread") stopPolling();
   if (name === "chats") { loadConversations(); loadStories(); }
   if (name === "friends") { loadRequests(); loadFriends(); }
-  if (name === "feed") { loadFeed(); loadStories(); }
   if (name === "profile") loadMyProfile();
   window.scrollTo(0, 0);
 }
@@ -820,13 +719,14 @@ function setBadge(id, count) {
   badge.classList.toggle("hidden", !count);
 }
 function refreshCounts() {
-  loadConversations();
-  api("/api/friend-requests").then(function (d) {
-    requestsCache = d.requests;
-    setBadge("friendsBadge", d.requests.length);
-    if (currentView === "friends") renderRequests();
-  }).catch(function () { /* keep old badge on transient errors */ });
-  loadStories();
+  // One lightweight call for both tab badges.
+  api("/api/badges").then(function (d) {
+    setBadge("chatsBadge", d.unread);
+    setBadge("friendsBadge", d.friend_requests);
+  }).catch(function () { /* keep old badges on transient errors */ });
+  // Only refresh the page the user is actually looking at.
+  if (currentView === "chats") { loadConversations(); loadStories(); }
+  if (currentView === "friends") loadRequests();
 }
 function startBadgePolling() {
   stopBadgePolling();
@@ -881,13 +781,17 @@ function renderConversations() {
     el.addEventListener("click", function () { openThread(el.getAttribute("data-conv")); });
   });
 }
+var convLoading = null;
 function loadConversations() {
-  return api("/api/conversations").then(function (d) {
+  if (convLoading) return convLoading;
+  convLoading = api("/api/conversations").then(function (d) {
     conversationsCache = d.conversations;
     var total = conversationsCache.reduce(function (s, c) { return s + (c.unread_count || 0); }, 0);
     setBadge("chatsBadge", total);
     if (currentView === "chats") renderConversations();
-  }).catch(function () { /* keep old list on transient errors */ });
+  }).catch(function () { /* keep old list on transient errors */ })
+    .then(function () { convLoading = null; });
+  return convLoading;
 }
 $("chatSearch").addEventListener("input", renderConversations);
 
@@ -896,19 +800,38 @@ var TICK_SVG = '<svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 
 var DOUBLE_TICK_SVG = '<svg viewBox="0 0 24 24"><path d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41 6 19l1.41-1.41L1.83 12 .41 13.41z"/></svg>';
 var FILE_SVG = '<svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>';
 
+// Optimistic messages: shown instantly, confirmed by the server after.
+var pendingMessages = [];
+var pendingSeq = 0;
+function pendingForThread() {
+  return pendingMessages.filter(function (p) { return p.thread === threadUser; });
+}
+
 function messageHtml(m, otherUser, showAvatar) {
   var inner = "";
   if (m.attachment && m.attachment.type === "image") {
-    inner = '<div class="msg-media"><a href="' + esc(fileUrl(m.attachment.url)) +
-      '" target="_blank" rel="noopener"><img src="' + esc(fileUrl(m.attachment.url)) +
-      '" alt="Photo" loading="lazy" /></a>' +
+    var img = '<img src="' +
+      esc(m.pending ? m.attachment.url : fileUrl(m.attachment.url)) +
+      '" alt="Photo" loading="lazy" />';
+    inner = '<div class="msg-media">' +
+      (m.pending ? img
+        : '<a href="' + esc(fileUrl(m.attachment.url)) +
+          '" target="_blank" rel="noopener">' + img + "</a>") +
       (m.body ? '<div class="bubble caption">' + esc(m.body) + "</div>" : "") + "</div>";
   } else if (m.attachment) {
-    var dl = fileUrl(m.attachment.url) + "?download=1&name=" +
-      encodeURIComponent(m.attachment.name);
-    inner = '<div class="msg-media"><a class="file-chip" href="' + esc(dl) + '">' + FILE_SVG +
+    var chipInner = FILE_SVG +
       "<span><span class=\"fname\">" + esc(m.attachment.name) + "</span><br>" +
-      '<span class="fsize">' + esc(fmtSize(m.attachment.size)) + " - tap to download</span></span></a>" +
+      '<span class="fsize">' + esc(fmtSize(m.attachment.size)) +
+        (m.pending ? "" : " - tap to download") + "</span></span>";
+    var chip;
+    if (m.pending) {
+      chip = '<span class="file-chip">' + chipInner + "</span>";
+    } else {
+      var dl = fileUrl(m.attachment.url) + "?download=1&name=" +
+        encodeURIComponent(m.attachment.name);
+      chip = '<a class="file-chip" href="' + esc(dl) + '">' + chipInner + "</a>";
+    }
+    inner = '<div class="msg-media">' + chip +
       (m.body ? '<div class="bubble caption">' + esc(m.body) + "</div>" : "") + "</div>";
   } else {
     inner = '<span class="bubble">' + esc(m.body) + "</span>";
@@ -919,39 +842,55 @@ function messageHtml(m, otherUser, showAvatar) {
       ? avatarHtml(otherUser, "tiny")
       : '<span class="spacer"></span>';
   }
-  return '<div class="msg-row' + (m.mine ? " mine" : "") + '">' + side + inner + "</div>";
+  var rowClass = "msg-row" + (m.mine ? " mine" : "") +
+    (m.pending ? (m.failed ? " failed" : " pending") : "");
+  var html = '<div class="' + rowClass + '">' + side + inner + "</div>";
+  if (m.pending && m.failed) {
+    html += '<div class="send-state failed">Couldn\'t send. ' +
+      '<button data-retry="' + m.id + '">Retry</button>' +
+      '<button data-discard="' + m.id + '">Delete</button></div>';
+  }
+  return html;
 }
 
 function renderThread(otherUser) {
   var box = $("threadMsgs");
-  if (!threadMessages.length) {
+  var pend = pendingForThread();
+  if (!threadMessages.length && !pend.length) {
     box.innerHTML = '<div class="empty-box">No messages yet. Say hello!</div>';
     $("receiptLine").innerHTML = "";
     return;
   }
-  box.innerHTML = threadMessages.map(function (m, i) {
-    var next = threadMessages[i + 1];
+  var html = threadMessages.map(function (m, i) {
+    var next = threadMessages[i + 1] || pend[0];
     var showAvatar = !m.mine && (!next || next.mine);
     return messageHtml(m, otherUser, showAvatar);
   }).join("");
-  // Receipt under the last own message, Messenger style.
+  html += pend.map(function (m) { return messageHtml(m, otherUser, false); }).join("");
+  box.innerHTML = html;
+  // Receipt under the last own message, Messenger style (text/ticks only).
+  var line = $("receiptLine");
+  if (pend.some(function (p) { return !p.failed; })) {
+    line.innerHTML = "<span>Sending\u2026</span>";
+    return;
+  }
+  if (pend.length) { line.innerHTML = ""; return; }
   var lastMine = null;
   for (var i = threadMessages.length - 1; i >= 0; i--) {
     if (threadMessages[i].mine) { lastMine = threadMessages[i]; break; }
   }
-  var line = $("receiptLine");
   if (!lastMine) { line.innerHTML = ""; return; }
   var isLastOverall = threadMessages[threadMessages.length - 1] === lastMine;
   if (!isLastOverall) { line.innerHTML = ""; return; }
   if (lastMine.seen_at) {
-    line.innerHTML = "<span>Seen</span>" +
-      (otherUser ? avatarHtml(otherUser, "tiny") : "");
+    line.innerHTML = "<span>Seen</span>";
   } else if (lastMine.delivered_at) {
     line.innerHTML = DOUBLE_TICK_SVG + "<span>Delivered</span>";
   } else {
     line.innerHTML = TICK_SVG + "<span>Sent</span>";
   }
 }
+
 function scrollThreadToBottom() {
   window.scrollTo(0, document.body.scrollHeight);
 }
@@ -998,6 +937,7 @@ function openThread(username) {
       $("threadUsername").textContent = "@" + threadOther.username;
       $("threadAvatar").innerHTML = avatarHtml(threadOther, "small");
     }
+    renderThread(threadOther);
     scrollThreadToBottom();
     startPolling();
     loadConversations();
@@ -1028,23 +968,89 @@ msgInput.addEventListener("keydown", function (ev) {
     sendTextMessage();
   }
 });
-function afterSend(message) {
-  threadMessages.push(message);
-  lastThreadSig = threadSignature(threadMessages);
-  renderThread(threadOther);
-  scrollThreadToBottom();
-  loadConversations();
+function queuePending(body, file) {
+  var p = {
+    id: "tmp" + (++pendingSeq),
+    thread: threadUser,
+    mine: true,
+    body: body || "",
+    attachment: null,
+    file: file || null,
+    pending: true,
+    failed: false
+  };
+  if (file) {
+    var isImage = /^image\//.test(file.type) ||
+      /\.(jpe?g|png|gif|webp)$/i.test(file.name);
+    p.attachment = {
+      type: isImage ? "image" : "file",
+      url: isImage ? URL.createObjectURL(file) : null,
+      name: file.name,
+      size: file.size
+    };
+  }
+  pendingMessages.push(p);
+  return p;
 }
+function removePending(p) {
+  pendingMessages = pendingMessages.filter(function (x) { return x !== p; });
+  if (p.attachment && p.attachment.url) URL.revokeObjectURL(p.attachment.url);
+}
+function deliverPending(p) {
+  p.failed = false;
+  if (p.thread === threadUser) renderThread(threadOther);
+  var request;
+  if (p.file) {
+    var fd = new FormData();
+    fd.append("file", p.file);
+    if (p.body) fd.append("body", p.body);
+    request = api("/api/messages/" + encodeURIComponent(p.thread),
+                  { method: "POST", formData: fd });
+  } else {
+    request = api("/api/messages/" + encodeURIComponent(p.thread),
+                  { method: "POST", body: { body: p.body } });
+  }
+  request.then(function (d) {
+    removePending(p);
+    if (p.thread === threadUser) {
+      var exists = threadMessages.some(function (m) { return m.id === d.message.id; });
+      if (!exists) threadMessages.push(d.message);
+      lastThreadSig = threadSignature(threadMessages);
+      renderThread(threadOther);
+      scrollThreadToBottom();
+    }
+  }).catch(function (e) {
+    p.failed = true;
+    p.error = e.message;
+    if (p.thread === threadUser) renderThread(threadOther);
+  });
+}
+function findPending(id) {
+  var found = null;
+  pendingMessages.forEach(function (x) { if (x.id === id) found = x; });
+  return found;
+}
+$("threadMsgs").addEventListener("click", function (ev) {
+  var retry = ev.target.closest("[data-retry]");
+  var discard = ev.target.closest("[data-discard]");
+  if (retry) {
+    var p = findPending(retry.getAttribute("data-retry"));
+    if (p) deliverPending(p);
+  } else if (discard) {
+    var q = findPending(discard.getAttribute("data-discard"));
+    if (q) { removePending(q); renderThread(threadOther); }
+  }
+});
 function sendTextMessage() {
   var body = msgInput.value.trim();
   if (!body || !threadUser) return;
   $("msgError").textContent = "";
   msgInput.value = "";
   refreshSendBtn();
-  api("/api/messages/" + encodeURIComponent(threadUser),
-      { method: "POST", body: { body: body } })
-    .then(function (d) { afterSend(d.message); })
-    .catch(function (e) { $("msgError").textContent = e.message; });
+  var p = queuePending(body, null);
+  renderThread(threadOther);
+  scrollThreadToBottom();
+  deliverPending(p);
 }
 $("sendBtn").addEventListener("click", sendTextMessage);
 
@@ -1054,20 +1060,14 @@ function sendAttachment(file) {
     $("msgError").textContent = "File is too large. The limit is 10 MB.";
     return;
   }
-  $("msgError").textContent = "Sending...";
-  var fd = new FormData();
-  fd.append("file", file);
+  $("msgError").textContent = "";
   var caption = msgInput.value.trim();
-  if (caption) fd.append("body", caption);
-  api("/api/messages/" + encodeURIComponent(threadUser),
-      { method: "POST", formData: fd })
-    .then(function (d) {
-      $("msgError").textContent = "";
-      msgInput.value = "";
-      refreshSendBtn();
-      afterSend(d.message);
-    })
-    .catch(function (e) { $("msgError").textContent = e.message; });
+  msgInput.value = "";
+  refreshSendBtn();
+  var p = queuePending(caption, file);
+  renderThread(threadOther);
+  scrollThreadToBottom();
+  deliverPending(p);
 }
 $("attachPhotoBtn").addEventListener("click", function () { $("msgPhotoInput").click(); });
 $("attachFileBtn").addEventListener("click", function () { $("msgFileInput").click(); });
@@ -1098,9 +1098,11 @@ function groupSeen(group) {
   return group.stories.every(function (s) { return seenStoryIds[s.id]; });
 }
 var storiesSig = "";
-function loadStories() {
+var storiesLoading = null;
+function loadStories(force) {
   if (!me) return Promise.resolve();
-  return api("/api/stories").then(function (d) {
+  if (storiesLoading && !force) return storiesLoading;
+  storiesLoading = api("/api/stories").then(function (d) {
     storiesCache = d.groups;
     var sig = storiesCache.map(function (g) {
       return g.user.id + ":" + g.stories.map(function (s) { return s.id; }).join(",");
@@ -1109,10 +1111,12 @@ function loadStories() {
       storiesSig = sig;
       renderStoriesRows();
     }
-  }).catch(function () { /* keep old row on transient errors */ });
+  }).catch(function () { /* keep old row on transient errors */ })
+    .then(function () { storiesLoading = null; });
+  return storiesLoading;
 }
 function renderStoriesRows() {
-  ["storiesRowFeed", "storiesRowChats"].forEach(function (id) {
+  ["storiesRowChats"].forEach(function (id) {
     var box = $(id);
     if (!box || !me) return;
     var mine = null;
@@ -1160,7 +1164,7 @@ $("storyInput").addEventListener("change", function () {
   var fd = new FormData();
   fd.append("image", file);
   api("/api/stories", { method: "POST", formData: fd })
-    .then(function () { storiesSig = ""; return loadStories(); })
+    .then(function () { storiesSig = ""; return loadStories(true); })
     .catch(function (e) { alert(e.message); });
 });
 
@@ -1232,192 +1236,6 @@ $("storyNext").addEventListener("click", nextStory);
 $("storyPrev").addEventListener("click", prevStory);
 $("storyClose").addEventListener("click", closeStoryViewer);
 
-// ---------------------------------------------------------------- posts
-var LIKE_SVG = '<svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
-var COMMENT_SVG = '<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
-
-function postCard(post) {
-  var el = document.createElement("div");
-  el.className = "post";
-  var caption = post.caption || post.body || "";
-  el.innerHTML =
-    '<div class="post-head">' + avatarHtml(post.author, "small") +
-      "<div><div class=\"post-author\"><a data-user=\"" + esc(post.author.username) + '">' +
-        esc(post.author.display_name) + "</a></div>" +
-      '<div class="post-time">' + esc(fmtTime(post.created_at)) + "</div></div></div>" +
-    (caption ? '<div class="post-caption">' + esc(caption) + "</div>" : "") +
-    (post.image_url
-      ? '<a href="' + esc(fileUrl(post.image_url)) + '" target="_blank" rel="noopener">' +
-        '<img class="post-img" src="' + esc(fileUrl(post.image_url)) + '" alt="Post photo" loading="lazy" /></a>'
-      : "") +
-    '<div class="post-meta"></div>' +
-    '<div class="post-actions">' +
-      '<button class="like-btn">' + LIKE_SVG + "Like</button>" +
-      '<button class="comment-btn">' + COMMENT_SVG + "Comment</button>" +
-    "</div>" +
-    '<div class="comments hidden"><div class="comment-list"></div>' +
-      '<div class="comment-form">' +
-        (me ? avatarHtml(me, "tiny") : "") +
-        '<input placeholder="Write a comment..." maxlength="1000" />' +
-        '<button class="btn btn-primary btn-small">Send</button>' +
-      "</div></div>";
-
-  var meta = el.querySelector(".post-meta");
-  var likeBtn = el.querySelector(".like-btn");
-  var commentBtn = el.querySelector(".comment-btn");
-  var commentsBox = el.querySelector(".comments");
-  var commentList = el.querySelector(".comment-list");
-  var commentInput = el.querySelector(".comment-form input");
-  var commentSend = el.querySelector(".comment-form button");
-  var likeCount = post.like_count;
-  var commentCount = post.comment_count;
-  var liked = post.liked_by_me;
-
-  function renderCounts() {
-    var parts = [];
-    if (likeCount > 0) parts.push(likeCount + (likeCount === 1 ? " like" : " likes"));
-    if (commentCount > 0) parts.push(commentCount + (commentCount === 1 ? " comment" : " comments"));
-    meta.textContent = parts.join("  ·  ");
-    meta.classList.toggle("hidden", parts.length === 0);
-    likeBtn.classList.toggle("liked", liked);
-  }
-  renderCounts();
-
-  el.querySelector("[data-user]").addEventListener("click", function () {
-    closePostOverlay();
-    openUser(post.author.username);
-  });
-  likeBtn.addEventListener("click", function () {
-    api("/api/posts/" + post.id + "/like", { method: "POST" })
-      .then(function (d) {
-        liked = d.liked_by_me;
-        likeCount = d.like_count;
-        renderCounts();
-      })
-      .catch(function (e) { alert(e.message); });
-  });
-  function loadComments() {
-    return api("/api/posts/" + post.id + "/comments").then(function (d) {
-      commentList.innerHTML = d.comments.map(function (c) {
-        return '<div class="comment">' + avatarHtml(c.author, "tiny") +
-          '<span class="bubble"><span class="who">' + esc(c.author.display_name) +
-          "</span><br>" + esc(c.body) + "</span></div>";
-      }).join("") || '<p class="muted">No comments yet.</p>';
-      commentCount = d.comments.length;
-      renderCounts();
-    });
-  }
-  commentBtn.addEventListener("click", function () {
-    var opening = commentsBox.classList.contains("hidden");
-    commentsBox.classList.toggle("hidden");
-    if (opening) loadComments().catch(function (e) { alert(e.message); });
-  });
-  function sendComment() {
-    var body = commentInput.value.trim();
-    if (!body) return;
-    api("/api/posts/" + post.id + "/comments", { method: "POST", body: { body: body } })
-      .then(function () { commentInput.value = ""; return loadComments(); })
-      .catch(function (e) { alert(e.message); });
-  }
-  commentSend.addEventListener("click", sendComment);
-  commentInput.addEventListener("keydown", function (ev) {
-    if (ev.key === "Enter") sendComment();
-  });
-  return el;
-}
-
-function renderFeed(posts) {
-  var box = $("feedList");
-  box.innerHTML = "";
-  if (!posts.length) {
-    box.innerHTML = '<div class="card empty-box">No photo posts yet.<br>Share a photo, and add friends to see theirs here.</div>';
-    return;
-  }
-  posts.forEach(function (p) { box.appendChild(postCard(p)); });
-}
-function loadFeed() {
-  api("/api/feed").then(function (d) { renderFeed(d.posts); })
-    .catch(function (e) { alert(e.message); });
-}
-
-var postPhotoFile = null;
-$("pickPostPhoto").addEventListener("click", function () { $("postPhotoInput").click(); });
-$("composerPill").addEventListener("click", function () { $("postPhotoInput").click(); });
-$("postPhotoInput").addEventListener("change", function () {
-  var file = this.files[0];
-  this.value = "";
-  if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    $("postError").textContent = "Picture is too large. The limit is 10 MB.";
-    return;
-  }
-  postPhotoFile = file;
-  $("postError").textContent = "";
-  $("composerExpand").classList.remove("hidden");
-  var reader = new FileReader();
-  reader.onload = function () {
-    $("postPreview").src = reader.result;
-    $("postPreviewWrap").classList.remove("hidden");
-  };
-  reader.readAsDataURL(file);
-  $("postBtn").disabled = false;
-});
-$("postBtn").addEventListener("click", function () {
-  if (!postPhotoFile) {
-    $("postError").textContent = "Add a picture to your post.";
-    return;
-  }
-  $("postError").textContent = "";
-  $("postBtn").disabled = true;
-  var fd = new FormData();
-  fd.append("image", postPhotoFile);
-  fd.append("caption", $("postCaption").value.trim());
-  api("/api/posts", { method: "POST", formData: fd })
-    .then(function () {
-      postPhotoFile = null;
-      $("postCaption").value = "";
-      $("postPreviewWrap").classList.add("hidden");
-      $("composerExpand").classList.add("hidden");
-      loadFeed();
-    })
-    .catch(function (e) {
-      $("postError").textContent = e.message;
-      $("postBtn").disabled = false;
-    });
-});
-
-// profile photo grid + overlay
-function renderPhotoGrid(container, posts, emptyText) {
-  container.innerHTML = "";
-  var withImages = posts.filter(function (p) { return p.image_url; });
-  if (!withImages.length) {
-    container.innerHTML = '<div class="card empty-box">' + esc(emptyText) + "</div>";
-    return;
-  }
-  var grid = document.createElement("div");
-  grid.className = "photo-grid";
-  withImages.forEach(function (p) {
-    var img = document.createElement("img");
-    img.src = fileUrl(p.image_url);
-    img.alt = "Photo post";
-    img.loading = "lazy";
-    img.addEventListener("click", function () { openPostOverlay(p); });
-    grid.appendChild(img);
-  });
-  container.appendChild(grid);
-}
-function openPostOverlay(post) {
-  var body = $("postOverlayBody");
-  body.innerHTML = "";
-  body.appendChild(postCard(post));
-  $("postOverlay").classList.remove("hidden");
-}
-function closePostOverlay() { $("postOverlay").classList.add("hidden"); }
-$("postOverlayClose").addEventListener("click", closePostOverlay);
-$("postOverlay").addEventListener("click", function (ev) {
-  if (ev.target === this) closePostOverlay();
-});
-
 // ---------------------------------------------------------------- friends
 function personRow(user, actionsHtml) {
   return '<div class="person">' + avatarHtml(user) +
@@ -1487,7 +1305,7 @@ function renderRequests() {
   box.querySelectorAll("[data-accept]").forEach(function (b) {
     b.addEventListener("click", function () {
       api("/api/friend-requests/" + b.getAttribute("data-accept") + "/accept", { method: "POST" })
-        .then(function () { loadRequests(); loadFriends(); loadConversations(); loadStories(); })
+        .then(function () { loadRequests(); loadFriends(); loadConversations(); loadStories(true); })
         .catch(function (e) { alert(e.message); });
     });
   });
@@ -1526,7 +1344,6 @@ function loadFriends() {
 // ---------------------------------------------------------------- profiles
 function renderMyAvatar() {
   $("myAvatar").innerHTML = avatarHtml(me);
-  $("composerAvatar").innerHTML = avatarHtml(me, "small");
 }
 function loadMyProfile() {
   if (!me) return;
@@ -1536,9 +1353,6 @@ function loadMyProfile() {
   $("myBio").textContent = me.bio || "";
   $("editName").value = me.display_name;
   $("editBio").value = me.bio || "";
-  api("/api/users/" + encodeURIComponent(me.username)).then(function (d) {
-    renderPhotoGrid($("myPosts"), d.posts, "You have not posted any photos yet.");
-  }).catch(function (e) { alert(e.message); });
 }
 $("avatarCamBtn").addEventListener("click", function () { $("avatarInput").click(); });
 $("myAvatar").addEventListener("click", function () { $("avatarInput").click(); });
@@ -1592,9 +1406,6 @@ function openUser(username) {
       actions.innerHTML = friendshipButton(p);
       bindFriendshipButtons(actions, function () { openUser(p.username); });
     }
-    renderPhotoGrid($("userPosts"), d.posts,
-      p.friendship === "friends" ? "No photo posts yet."
-                                  : "Add this person as a friend to see their photos.");
   }).catch(function (e) { alert(e.message); });
 }
 $("userBack").addEventListener("click", function () { showView(prevView); });
@@ -1605,7 +1416,7 @@ function enterApp(user) {
   $("authView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   renderMyAvatar();
-  showView("feed");
+  showView("chats");
   refreshCounts();
   startBadgePolling();
 }

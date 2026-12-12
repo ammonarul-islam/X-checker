@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Adda - a small Facebook/Messenger-style social site backend.
+Adda - a small Messenger-style chat + stories backend.
 Flask + SQLite, everything in one file.
 
 Run in Termux:
@@ -37,8 +37,6 @@ USERNAME_RE = re.compile(r"^[a-zA-Z0-9_]{3,20}$")
 UPLOAD_NAME_RE = re.compile(r"^[a-f0-9]{32}(\.[a-z0-9]{1,10})?$")
 MAX_DISPLAY_NAME = 50
 MAX_BIO = 200
-MAX_CAPTION = 2000
-MAX_COMMENT = 1000
 MAX_MESSAGE = 2000
 MIN_PASSWORD = 6
 MAX_PASSWORD = 128
@@ -114,8 +112,12 @@ def _add_column_if_missing(db, table, column, declaration):
 def init_db():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     db = sqlite3.connect(DB_PATH)
+    db.row_factory = sqlite3.Row  # cleanup_stories() reads rows by name
     db.executescript(
         """
+        DROP TABLE IF EXISTS comments;
+        DROP TABLE IF EXISTS likes;
+        DROP TABLE IF EXISTS posts;
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -127,24 +129,6 @@ def init_db():
         CREATE TABLE IF NOT EXISTS sessions (
             token TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            created_at INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS posts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            body TEXT NOT NULL,
-            created_at INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS likes (
-            post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            PRIMARY KEY (post_id, user_id)
-        );
-        CREATE TABLE IF NOT EXISTS comments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            body TEXT NOT NULL,
             created_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS friendships (
@@ -171,7 +155,6 @@ def init_db():
         """
     )
     # Backward-compatible additions for databases created by the old version.
-    _add_column_if_missing(db, "posts", "image_name", "TEXT")
     _add_column_if_missing(db, "messages", "attachment_name", "TEXT")
     _add_column_if_missing(db, "messages", "attachment_original", "TEXT")
     _add_column_if_missing(db, "messages", "attachment_size", "INTEGER")
@@ -359,47 +342,6 @@ def serve_upload(name):
     )
 
 
-# ---------------------------------------------------------------- posts
-def post_dict(db, row, me_id):
-    like_count = db.execute(
-        "SELECT COUNT(*) AS c FROM likes WHERE post_id = ?", (row["id"],)
-    ).fetchone()["c"]
-    liked = db.execute(
-        "SELECT 1 FROM likes WHERE post_id = ? AND user_id = ?",
-        (row["id"], me_id),
-    ).fetchone() is not None
-    comment_count = db.execute(
-        "SELECT COUNT(*) AS c FROM comments WHERE post_id = ?", (row["id"],)
-    ).fetchone()["c"]
-    image_name = row["image_name"]
-    return {
-        "id": row["id"],
-        "body": row["body"],
-        "caption": row["body"],
-        "image_url": ("/uploads/" + image_name) if image_name else None,
-        "created_at": row["created_at"],
-        "author": {
-            "id": row["author_id"],
-            "username": row["author_username"],
-            "display_name": row["author_name"],
-            "avatar_url": (
-                "/uploads/" + row["author_avatar"] if row["author_avatar"] else None
-            ),
-        },
-        "like_count": like_count,
-        "liked_by_me": liked,
-        "comment_count": comment_count,
-    }
-
-
-POST_SELECT = (
-    "SELECT p.id, p.body, p.image_name, p.created_at, p.user_id AS author_id, "
-    "u.username AS author_username, u.display_name AS author_name, "
-    "u.avatar_name AS author_avatar "
-    "FROM posts p JOIN users u ON u.id = p.user_id "
-)
-
-
 # ---------------------------------------------------------------- login rate limit
 _login_fails = {}  # username(lower) -> (fail_count, locked_until)
 _login_lock = threading.Lock()
@@ -573,140 +515,6 @@ def set_avatar():
     return jsonify({"ok": True, "user": public_user(user)})
 
 
-# ---------------------------------------------------------------- feed and picture posts
-@app.get("/api/feed")
-@login_required
-def feed():
-    db = get_db()
-    me_id = g.user["id"]
-    rows = db.execute(
-        POST_SELECT
-        + "WHERE p.user_id = ? OR p.user_id IN ("
-        "  SELECT addressee_id FROM friendships "
-        "  WHERE requester_id = ? AND status = 'accepted' "
-        "  UNION "
-        "  SELECT requester_id FROM friendships "
-        "  WHERE addressee_id = ? AND status = 'accepted'"
-        ") ORDER BY p.created_at DESC, p.id DESC LIMIT 100",
-        (me_id, me_id, me_id),
-    ).fetchall()
-    return jsonify({"ok": True, "posts": [post_dict(db, r, me_id) for r in rows]})
-
-
-@app.post("/api/posts")
-@login_required
-def create_post():
-    image = request.files.get("image")
-    if image is None or not image.filename:
-        return err("Add a picture to your post. Text-only posts are not allowed.")
-    caption = clean_text(request.form.get("caption", ""), MAX_CAPTION, required=False)
-    if caption is None:
-        return err("Caption is too long (up to 2000 characters).")
-    try:
-        stored, _original, _size, _kind = save_upload(image, images_only=True)
-    except ValueError as exc:
-        return err(str(exc))
-    db = get_db()
-    try:
-        cur = db.execute(
-            "INSERT INTO posts (user_id, body, image_name, created_at) "
-            "VALUES (?, ?, ?, ?)",
-            (g.user["id"], caption, stored, now()),
-        )
-        db.commit()
-    except Exception:
-        remove_upload(stored)
-        raise
-    row = db.execute(POST_SELECT + "WHERE p.id = ?", (cur.lastrowid,)).fetchone()
-    return jsonify({"ok": True, "post": post_dict(db, row, g.user["id"])}), 201
-
-
-def visible_post(db, post_id, me_id):
-    row = db.execute(POST_SELECT + "WHERE p.id = ?", (post_id,)).fetchone()
-    if row is None:
-        return None
-    if not are_friends(db, me_id, row["author_id"]):
-        return None
-    return row
-
-
-@app.post("/api/posts/<int:post_id>/like")
-@login_required
-def toggle_like(post_id):
-    db = get_db()
-    me_id = g.user["id"]
-    if visible_post(db, post_id, me_id) is None:
-        return err("Post not found.", 404)
-    existing = db.execute(
-        "SELECT 1 FROM likes WHERE post_id = ? AND user_id = ?", (post_id, me_id)
-    ).fetchone()
-    if existing:
-        db.execute(
-            "DELETE FROM likes WHERE post_id = ? AND user_id = ?", (post_id, me_id)
-        )
-        liked = False
-    else:
-        db.execute(
-            "INSERT INTO likes (post_id, user_id) VALUES (?, ?)", (post_id, me_id)
-        )
-        liked = True
-    db.commit()
-    count = db.execute(
-        "SELECT COUNT(*) AS c FROM likes WHERE post_id = ?", (post_id,)
-    ).fetchone()["c"]
-    return jsonify({"ok": True, "liked_by_me": liked, "like_count": count})
-
-
-@app.get("/api/posts/<int:post_id>/comments")
-@login_required
-def list_comments(post_id):
-    db = get_db()
-    if visible_post(db, post_id, g.user["id"]) is None:
-        return err("Post not found.", 404)
-    rows = db.execute(
-        "SELECT c.id, c.body, c.created_at, u.id AS author_id, "
-        "u.username AS author_username, u.display_name AS author_name, "
-        "u.avatar_name AS author_avatar "
-        "FROM comments c JOIN users u ON u.id = c.user_id "
-        "WHERE c.post_id = ? ORDER BY c.created_at ASC, c.id ASC",
-        (post_id,),
-    ).fetchall()
-    comments = [
-        {
-            "id": r["id"],
-            "body": r["body"],
-            "created_at": r["created_at"],
-            "author": {
-                "id": r["author_id"],
-                "username": r["author_username"],
-                "display_name": r["author_name"],
-                "avatar_url": (
-                    "/uploads/" + r["author_avatar"] if r["author_avatar"] else None
-                ),
-            },
-        }
-        for r in rows
-    ]
-    return jsonify({"ok": True, "comments": comments})
-
-
-@app.post("/api/posts/<int:post_id>/comments")
-@login_required
-def add_comment(post_id):
-    body = clean_text(json_body().get("body"), MAX_COMMENT)
-    if body is None:
-        return err("Write a comment (up to 1000 characters).")
-    db = get_db()
-    if visible_post(db, post_id, g.user["id"]) is None:
-        return err("Post not found.", 404)
-    cur = db.execute(
-        "INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
-        (post_id, g.user["id"], body, now()),
-    )
-    db.commit()
-    return jsonify({"ok": True, "comment_id": cur.lastrowid}), 201
-
-
 # ---------------------------------------------------------------- friends
 @app.get("/api/users/search")
 @login_required
@@ -848,19 +656,9 @@ def user_profile(username):
     ).fetchone()
     if other is None:
         return err("No user with that username.", 404)
-    me_id = g.user["id"]
-    state = friendship_state(db, me_id, other["id"])
-    posts = []
-    if state in ("self", "friends"):
-        rows = db.execute(
-            POST_SELECT
-            + "WHERE p.user_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 100",
-            (other["id"],),
-        ).fetchall()
-        posts = [post_dict(db, r, me_id) for r in rows]
     profile = public_user(other)
-    profile["friendship"] = state
-    return jsonify({"ok": True, "profile": profile, "posts": posts})
+    profile["friendship"] = friendship_state(db, g.user["id"], other["id"])
+    return jsonify({"ok": True, "profile": profile})
 
 
 # ---------------------------------------------------------------- messages
@@ -934,6 +732,30 @@ def conversations():
         reverse=True,
     )
     return jsonify({"ok": True, "conversations": result})
+
+
+
+@app.get("/api/badges")
+@login_required
+def badges():
+    """Unread-message and pending-request counts for the tab badges."""
+    db = get_db()
+    me_id = g.user["id"]
+    _mark_delivered(db, me_id)
+    db.commit()
+    unread = db.execute(
+        "SELECT COUNT(*) AS c FROM messages "
+        "WHERE receiver_id = ? AND seen_at IS NULL",
+        (me_id,),
+    ).fetchone()["c"]
+    requests_count = db.execute(
+        "SELECT COUNT(*) AS c FROM friendships "
+        "WHERE addressee_id = ? AND status = 'pending'",
+        (me_id,),
+    ).fetchone()["c"]
+    return jsonify(
+        {"ok": True, "unread": unread, "friend_requests": requests_count}
+    )
 
 
 def _friend_or_error(db, username, me_id):
