@@ -8,33 +8,94 @@
 <meta name="theme-color" content="#0084ff" />
 <link rel="icon" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
+<script>
+(function () {
+  var t = "light";
+  try {
+    t = localStorage.getItem("adda-theme");
+    if (t !== "dark" && t !== "light") t = "light";
+  } catch (e) { t = "light"; }
+  document.documentElement.setAttribute("data-theme", t);
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", t === "dark" ? "#000000" : "#0084ff");
+})();
+</script>
 <style>
+  :root, [data-theme="light"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --card: #ffffff;
+    --surface-2: #f0f2f5;
+    --input-bg: #f5f6f7;
+    --text: #050505;
+    --muted: #65676b;
+    --border: #e4e6eb;
+    --border-strong: #ccd0d5;
+    --bubble-other: #e4e6eb;
+    --btn-bg: #e4e6eb;
+    --accent: #0084ff;
+    --accent-soft: #e7f3ff;
+    --accent-disabled: #9fd0ff;
+    --error: #d92d20;
+    --notice-bg: #fff3cd;
+    --notice-border: #e6c65c;
+    --notice-text: #664d03;
+    --shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 20px rgba(0,0,0,.05);
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #242526;
+    --card: #242526;
+    --surface-2: #3a3b3c;
+    --input-bg: #3a3b3c;
+    --text: #e4e6eb;
+    --muted: #b0b3b8;
+    --border: #3e4042;
+    --border-strong: #4e4f50;
+    --bubble-other: #3a3b3c;
+    --btn-bg: #3a3b3c;
+    --accent: #0084ff;
+    --accent-soft: rgba(0,132,255,.20);
+    --accent-disabled: #2d5a85;
+    --error: #ff7a6e;
+    --notice-bg: #3a2f0b;
+    --notice-border: #6b5510;
+    --notice-text: #f5d67b;
+    --shadow: 0 1px 2px rgba(0,0,0,.45);
+  }
+  html { background: var(--bg); }
+  button { color: inherit; }
+  input, textarea { color: var(--text); }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
   body {
-    margin: 0; background: #fff; color: #050505;
+    margin: 0; background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 16px; line-height: 1.4;
   }
-  a { color: #0084ff; text-decoration: none; cursor: pointer; }
+  a { color: var(--accent); text-decoration: none; cursor: pointer; }
   button { font: inherit; cursor: pointer; }
   input, textarea { font: inherit; }
   .hidden { display: none !important; }
-  .muted { color: #65676b; font-size: 14px; }
-  .error { color: #d92d20; font-size: 14px; min-height: 20px; margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .error { color: var(--error); font-size: 14px; min-height: 20px; margin: 6px 0; }
   .btn {
     border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 600;
-    background: #e4e6eb; color: #050505;
+    background: var(--btn-bg); color: var(--text);
   }
-  .btn-primary { background: #0084ff; color: #fff; }
-  .btn-primary:disabled { background: #9fd0ff; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:disabled { background: var(--accent-disabled); }
   .btn-small { padding: 6px 12px; font-size: 14px; border-radius: 8px; }
   .icon-btn {
-    border: 0; background: transparent; color: #0084ff; width: 40px; height: 40px;
+    border: 0; background: transparent; color: var(--accent); width: 40px; height: 40px;
     border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
     flex: 0 0 auto; padding: 0;
   }
-  .icon-btn:active { background: #e7f3ff; }
+  .icon-btn:active { background: var(--accent-soft); }
   .icon-btn svg { width: 24px; height: 24px; fill: currentColor; }
   .avatar {
     width: 48px; height: 48px; border-radius: 50%; color: #fff; flex: 0 0 auto;
@@ -47,13 +108,13 @@
   /* install banner */
   #installBanner {
     display: flex; align-items: center; gap: 10px; padding: 10px 14px;
-    background: #e7f3ff; border-bottom: 1px solid #cfe7ff; font-size: 15px;
+    background: var(--accent-soft); border-bottom: 1px solid var(--border); font-size: 15px;
   }
   #installBanner .grow { flex: 1; }
   #installBanner img { width: 36px; height: 36px; border-radius: 9px; }
 
   #serverNotice {
-    background: #fff3cd; border: 1px solid #e6c65c; color: #664d03;
+    background: var(--notice-bg); border: 1px solid var(--notice-border); color: var(--notice-text);
     border-radius: 10px; padding: 12px 14px; margin: 14px; font-size: 15px;
   }
 
@@ -66,34 +127,34 @@
     display: flex; align-items: center; justify-content: center;
   }
   #authView h1 { margin: 0 0 4px; font-size: 34px; }
-  #authView .tagline { color: #65676b; margin: 0 0 24px; }
+  #authView .tagline { color: var(--muted); margin: 0 0 24px; }
   #authView input {
     width: 100%; padding: 13px 14px; margin-bottom: 10px; border-radius: 10px;
-    border: 1px solid #ccd0d5; background: #f5f6f7;
+    border: 1px solid var(--border-strong); background: var(--input-bg);
   }
   #authView .btn-primary { width: 100%; padding: 13px; font-size: 17px; border-radius: 10px; }
-  #authView .switch { margin-top: 16px; color: #65676b; }
+  #authView .switch { margin-top: 16px; color: var(--muted); }
 
   /* app shell */
   #topbar {
-    position: sticky; top: 0; z-index: 20; background: #fff;
+    position: sticky; top: 0; z-index: 20; background: var(--surface);
     display: flex; align-items: center; gap: 8px; padding: 8px 14px;
-    border-bottom: 1px solid #e4e6eb;
+    border-bottom: 1px solid var(--border);
   }
   #topbar .logo { font-size: 27px; font-weight: 800; letter-spacing: -.5px; flex: 1; }
   main { max-width: 640px; margin: 0 auto; padding: 10px 12px 92px; }
   #bottomNav {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fff;
-    border-top: 1px solid #e4e6eb; display: flex;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface);
+    border-top: 1px solid var(--border); display: flex;
     padding-bottom: env(safe-area-inset-bottom);
   }
   #bottomNav button {
     flex: 1; border: 0; background: transparent; padding: 7px 0 6px;
-    color: #65676b; font-size: 12px; font-weight: 600; position: relative;
+    color: var(--muted); font-size: 12px; font-weight: 600; position: relative;
     display: flex; flex-direction: column; align-items: center; gap: 1px;
   }
   #bottomNav button svg { width: 25px; height: 25px; fill: currentColor; }
-  #bottomNav button.active { color: #0084ff; }
+  #bottomNav button.active { color: var(--accent); }
   .nav-badge {
     position: absolute; top: 2px; right: calc(50% - 24px); min-width: 18px; height: 18px;
     border-radius: 9px; background: #e41e3f; color: #fff; font-size: 11px; font-weight: 700;
@@ -102,39 +163,39 @@
 
   h2.section { font-size: 20px; margin: 16px 2px 8px; }
   h2.section:first-child { margin-top: 4px; }
-  .card { border: 1px solid #e4e6eb; border-radius: 14px; padding: 12px; margin-bottom: 12px; background: #fff; }
+  .card { border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 12px; background: var(--card); }
   .search-row { display: flex; gap: 8px; }
   .search-row input {
-    flex: 1; border: 0; background: #f0f2f5; border-radius: 20px; padding: 10px 14px;
+    flex: 1; border: 0; background: var(--surface-2); border-radius: 20px; padding: 10px 14px;
   }
   .person { display: flex; align-items: center; gap: 11px; padding: 9px 2px; }
-  .person + .person { border-top: 1px solid #f0f2f5; }
+  .person + .person { border-top: 1px solid var(--surface-2); }
   .person .grow { flex: 1; min-width: 0; }
   .person .name { font-weight: 600; }
 
   /* chats list */
   .conv { display: flex; align-items: center; gap: 12px; padding: 9px 4px; cursor: pointer; border-radius: 12px; }
-  .conv:active { background: #f0f2f5; }
+  .conv:active { background: var(--surface-2); }
   .conv .grow { flex: 1; min-width: 0; }
   .conv .name { font-weight: 600; font-size: 17px; }
   .conv .last {
-    color: #65676b; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .conv.unread .name, .conv.unread .last { font-weight: 700; color: #050505; }
+  .conv.unread .name, .conv.unread .last { font-weight: 700; color: var(--text); }
   .conv .side { text-align: right; flex: 0 0 auto; }
-  .conv .time { color: #65676b; font-size: 12px; }
+  .conv .time { color: var(--muted); font-size: 12px; }
   .unread-dot {
     display: inline-flex; min-width: 20px; height: 20px; border-radius: 10px; margin-top: 3px;
-    background: #0084ff; color: #fff; font-size: 12px; font-weight: 700;
+    background: var(--accent); color: #fff; font-size: 12px; font-weight: 700;
     align-items: center; justify-content: center; padding: 0 6px;
   }
 
   /* thread */
   #view-thread { display: flex; flex-direction: column; }
   #threadHead {
-    position: sticky; top: 53px; z-index: 15; background: #fff;
+    position: sticky; top: 53px; z-index: 15; background: var(--bg);
     display: flex; align-items: center; gap: 8px; padding: 7px 2px;
-    border-bottom: 1px solid #e4e6eb;
+    border-bottom: 1px solid var(--border);
   }
   #threadHead .who { flex: 1; min-width: 0; }
   #threadHead .name { font-weight: 700; font-size: 17px; line-height: 1.2; }
@@ -143,10 +204,10 @@
   .msg-row.mine { justify-content: flex-end; }
   .msg-row .spacer { width: 28px; flex: 0 0 auto; }
   .bubble {
-    max-width: 74%; padding: 8px 13px; border-radius: 19px; background: #e4e6eb;
+    max-width: 74%; padding: 8px 13px; border-radius: 19px; background: var(--bubble-other); color: var(--text);
     word-break: break-word; white-space: pre-wrap; font-size: 16px;
   }
-  .msg-row.mine .bubble { background: #0084ff; color: #fff; }
+  .msg-row.mine .bubble { background: var(--accent); color: #fff; }
   .msg-media { max-width: 74%; }
   .msg-media img {
     display: block; max-width: 100%; max-height: 340px; border-radius: 18px; cursor: pointer;
@@ -154,24 +215,24 @@
   .msg-media .caption { margin-top: 3px; }
   .file-chip {
     display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 18px;
-    background: #e4e6eb; color: #050505; max-width: 100%;
+    background: var(--bubble-other); color: var(--text); max-width: 100%;
   }
-  .msg-row.mine .file-chip { background: #0084ff; color: #fff; }
+  .msg-row.mine .file-chip { background: var(--accent); color: #fff; }
   .file-chip svg { width: 26px; height: 26px; fill: currentColor; flex: 0 0 auto; }
   .file-chip .fname { font-weight: 600; word-break: break-all; }
   .file-chip .fsize { font-size: 12px; opacity: .75; }
   #receiptLine {
     display: flex; justify-content: flex-end; align-items: center; gap: 5px;
-    color: #65676b; font-size: 12px; padding: 3px 4px 0; min-height: 20px;
+    color: var(--muted); font-size: 12px; padding: 3px 4px 0; min-height: 20px;
   }
-  #receiptLine svg { width: 16px; height: 16px; fill: #0084ff; }
+  #receiptLine svg { width: 16px; height: 16px; fill: var(--accent); }
   #composerBar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: #fff;
-    border-top: 1px solid #e4e6eb; padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--surface);
+    border-top: 1px solid var(--border); padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
   }
   #composerInner { max-width: 640px; margin: 0 auto; display: flex; align-items: flex-end; gap: 2px; }
   #msgInput {
-    flex: 1; border: 0; background: #f0f2f5; border-radius: 20px; padding: 10px 14px;
+    flex: 1; border: 0; background: var(--surface-2); border-radius: 20px; padding: 10px 14px;
     max-height: 110px; resize: none;
   }
   #sendBtn { display: none; }
@@ -185,26 +246,26 @@
   }
   .composer .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   .composer .row .grow { flex: 1; }
-  .post { border: 1px solid #e4e6eb; border-radius: 14px; margin-bottom: 14px; overflow: hidden; background: #fff; }
+  .post { border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; overflow: hidden; background: var(--card); }
   .post-head { display: flex; align-items: center; gap: 10px; padding: 11px 12px 8px; }
   .post-author { font-weight: 700; }
-  .post-time { color: #65676b; font-size: 13px; }
+  .post-time { color: var(--muted); font-size: 13px; }
   .post-caption { padding: 0 12px 10px; white-space: pre-wrap; word-break: break-word; }
-  .post-img { display: block; width: 100%; max-height: 560px; object-fit: cover; background: #f0f2f5; }
-  .post-meta { padding: 8px 12px 0; color: #65676b; font-size: 14px; }
-  .post-actions { display: flex; margin: 6px 8px 8px; border-top: 1px solid #e4e6eb; padding-top: 4px; }
+  .post-img { display: block; width: 100%; max-height: 560px; object-fit: cover; background: var(--surface-2); }
+  .post-meta { padding: 8px 12px 0; color: var(--muted); font-size: 14px; }
+  .post-actions { display: flex; margin: 6px 8px 8px; border-top: 1px solid var(--border); padding-top: 4px; }
   .post-actions button {
     flex: 1; border: 0; background: transparent; padding: 8px; border-radius: 8px;
-    font-weight: 600; color: #65676b; display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px;
   }
   .post-actions button svg { width: 19px; height: 19px; fill: currentColor; }
-  .post-actions button.liked { color: #0084ff; }
-  .comments { border-top: 1px solid #e4e6eb; padding: 10px 12px; }
+  .post-actions button.liked { color: var(--accent); }
+  .comments { border-top: 1px solid var(--border); padding: 10px 12px; }
   .comment { display: flex; gap: 8px; margin-bottom: 10px; }
   .comment .bubble { max-width: 88%; border-radius: 16px; padding: 7px 12px; }
   .comment .who { font-weight: 700; font-size: 14px; }
   .comment-form { display: flex; gap: 8px; align-items: center; }
-  .comment-form input { flex: 1; border: 0; background: #f0f2f5; border-radius: 20px; padding: 9px 14px; }
+  .comment-form input { flex: 1; border: 0; background: var(--surface-2); border-radius: 20px; padding: 9px 14px; }
 
   /* profile */
   .profile-head { text-align: center; padding: 20px 14px; }
@@ -214,14 +275,14 @@
   .field { margin-bottom: 12px; }
   .field label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 14px; }
   .field input, .field textarea {
-    width: 100%; padding: 10px 12px; border: 1px solid #ccd0d5; border-radius: 10px;
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
   }
   .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
   .photo-grid img {
     width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: pointer;
-    background: #f0f2f5; border-radius: 4px;
+    background: var(--surface-2); border-radius: 4px;
   }
-  .empty-box { text-align: center; color: #65676b; padding: 26px 16px; }
+  .empty-box { text-align: center; color: var(--muted); padding: 26px 16px; }
 
   /* post detail overlay */
   #postOverlay {
@@ -230,6 +291,48 @@
   }
   #postOverlay .sheet { max-width: 600px; margin: 0 auto; }
   #postOverlay .close-row { text-align: right; margin-bottom: 8px; }
+
+  /* feed / friends polish + settings */
+  .card { border-radius: 16px; padding: 14px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  h2.section { margin: 18px 2px 10px; }
+  .person { gap: 12px; padding: 10px 2px; }
+  .person .name { font-size: 16px; line-height: 1.25; }
+  .person .btn { white-space: nowrap; }
+  .search-row input, .comment-form input, #msgInput { min-width: 0; }
+  .post { border-radius: 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .post-head { gap: 11px; padding: 12px 14px 9px; }
+  .post-author { font-size: 16px; line-height: 1.25; }
+  .post-author a { color: var(--text); }
+  .post-time { line-height: 1.3; }
+  .post-caption { padding: 0 14px 11px; }
+  .post-meta { padding: 9px 14px 0; }
+  .post-actions { gap: 4px; margin: 7px 10px 9px; padding-top: 5px; }
+  .post-actions button { border-radius: 9px; }
+  .post-actions button:active { background: var(--surface-2); }
+  .comments { padding: 12px 14px; }
+  .comment { align-items: flex-start; }
+  .composer textarea { background: transparent; }
+  .field input, .field textarea { background: var(--input-bg); }
+  .profile-head { padding: 22px 14px; }
+  .empty-box { padding: 28px 18px; line-height: 1.55; }
+  .card .empty-box { padding: 20px 12px; }
+  .setting-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .setting-row .grow { flex: 1; min-width: 0; }
+  .setting-title { font-weight: 600; font-size: 16px; }
+  .theme-options { display: flex; gap: 10px; }
+  .theme-option {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 10px; border-radius: 12px; font-weight: 600;
+    border: 2px solid var(--border); background: var(--surface-2); color: var(--text);
+  }
+  .theme-option svg { width: 20px; height: 20px; fill: currentColor; flex: 0 0 auto; }
+  .theme-option .theme-check { visibility: hidden; color: var(--accent); font-weight: 800; }
+  .theme-option.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .theme-option.selected .theme-check { visibility: visible; }
+  .btn-logout {
+    width: 100%; margin-top: 16px; padding: 12px; border-radius: 12px;
+    background: var(--btn-bg); color: var(--error); font-weight: 700;
+  }
 </style>
 </head>
 <body>
@@ -275,7 +378,6 @@
 <section id="appView" class="hidden">
   <header id="topbar">
     <span class="logo">Adda</span>
-    <button class="btn btn-small" id="logoutBtn">Log out</button>
   </header>
 
   <main>
@@ -361,6 +463,26 @@
         </div>
         <p class="error" id="profileError"></p>
         <button class="btn btn-primary" id="saveProfileBtn">Save</button>
+      </div>
+      <div class="card">
+        <h2 class="section" style="margin-top:0">Settings</h2>
+        <div class="setting-row">
+          <div class="grow">
+            <div class="setting-title">Appearance</div>
+            <div class="muted">Choose light or dark mode</div>
+          </div>
+        </div>
+        <div class="theme-options" role="radiogroup" aria-label="Appearance">
+          <button type="button" class="theme-option" data-theme-choice="light" aria-pressed="true">
+            <svg viewBox="0 0 24 24"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91-1.41-1.41-1.8 1.79 1.41 1.41 1.8-1.79zm-3.21 13.7 1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm-1 12.95h2V23h-2v-2.45zm-6.45-1.29-1.41 1.41 1.8 1.79 1.41-1.41-1.8-1.79z"/></svg>
+            <span>Light</span><span class="theme-check">&#10003;</span>
+          </button>
+          <button type="button" class="theme-option" data-theme-choice="dark" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.81 1.01-3.41 2.5-4.22C12.92 3.14 12.46 3 12 3z"/></svg>
+            <span>Dark</span><span class="theme-check">&#10003;</span>
+          </button>
+        </div>
+        <button class="btn btn-logout" id="logoutBtn">Log out</button>
       </div>
       <h2 class="section">My photos</h2>
       <div id="myPosts"></div>
@@ -516,6 +638,28 @@ function api(path, options) {
     });
   });
 }
+
+// ---------------------------------------------------------------- theme
+function applyTheme(theme, save) {
+  if (theme !== "dark" && theme !== "light") theme = "light";
+  document.documentElement.setAttribute("data-theme", theme);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#000000" : "#0084ff");
+  if (save) {
+    try { localStorage.setItem("adda-theme", theme); } catch (e) { /* private mode */ }
+  }
+  document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
+    var selected = b.getAttribute("data-theme-choice") === theme;
+    b.classList.toggle("selected", selected);
+    b.setAttribute("aria-pressed", selected ? "true" : "false");
+  });
+}
+document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    applyTheme(b.getAttribute("data-theme-choice"), true);
+  });
+});
+applyTheme(document.documentElement.getAttribute("data-theme") || "light", false);
 
 // ---------------------------------------------------------------- views
 function showView(name) {
@@ -1015,7 +1159,7 @@ function doSearch() {
     var box = $("searchResults");
     box.innerHTML = d.users.length
       ? d.users.map(function (u) { return personRow(u, friendshipButton(u)); }).join("")
-      : '<p class="muted">Nobody found.</p>';
+      : '<div class="empty-box">Nobody found.<br>Check the spelling and try again.</div>';
     bindUserLinks(box);
     bindFriendshipButtons(box, doSearch);
   }).catch(function (e) { alert(e.message); });
@@ -1028,7 +1172,7 @@ function loadRequests() {
   api("/api/friend-requests").then(function (d) {
     var box = $("requestsCard");
     if (!d.requests.length) {
-      box.innerHTML = '<p class="muted">No friend requests.</p>';
+      box.innerHTML = '<div class="empty-box">No friend requests yet.</div>';
       return;
     }
     box.innerHTML = d.requests.map(function (u) {
@@ -1056,7 +1200,7 @@ function loadFriends() {
   api("/api/friends").then(function (d) {
     var box = $("friendsCard");
     if (!d.friends.length) {
-      box.innerHTML = '<p class="muted">No friends yet. Search above and send a request.</p>';
+      box.innerHTML = '<div class="empty-box">No friends yet.<br>Search above and send a request.</div>';
       return;
     }
     box.innerHTML = d.friends.map(function (u) {
