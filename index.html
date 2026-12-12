@@ -65,7 +65,8 @@
   .pill-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
   .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--text)}
   .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2)}
-  .theme-row{display:flex;justify-content:center;margin-top:14px}
+  .theme-row{display:flex;justify-content:center;align-items:center;margin-top:14px;position:relative}
+  .theme-row .backend-status{position:absolute;left:0;top:50%;transform:translateY(-50%)}
   .theme-toggle{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:800;color:var(--text);padding:8px 16px;min-height:44px;border-radius:999px;cursor:pointer;background:var(--surface);border:1px solid var(--border)}
   .theme-toggle svg{width:18px;height:18px;flex:0 0 auto;display:block}
   .theme-toggle .icon-sun{display:none}
@@ -233,6 +234,7 @@
     <h1>X Checker</h1>
     <div class="pill-row"><span class="pill"><span class="dot"></span>Bulk check</span><span class="pill">Excel in &middot; Excel out</span><span class="pill">Full row details kept</span></div>
     <div class="theme-row">
+      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Offline</span></span>
       <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -287,7 +289,7 @@
     </div>
 
     <div class="backend-row" style="margin-top:16px">
-      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Offline</span></span>
+      
       <button class="link-btn hidden-ctl" id="backendRecheck" type="button">Recheck</button>
     </div>
     <p class="hint small hidden-ctl" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python backend.py</span> — keep that Termux window open. This page finds the backend by itself — on the phone on port 5000 or port 1000, or from anywhere through the public tunnel link. Friends opening this page can check directly without running anything themselves — the checks still go through the host phone&rsquo;s backend, so it needs to stay running.</p>
