@@ -285,7 +285,7 @@
     </div>
 
     <div class="backend-row" style="margin-top:16px">
-      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
+      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Offline</span></span>
       <button class="link-btn hidden-ctl" id="backendRecheck" type="button">Recheck</button>
     </div>
     <p class="hint small hidden-ctl" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python backend.py</span> — keep that Termux window open. This page finds the backend by itself — on the phone on port 5000 or port 1000, or from anywhere through the public tunnel link. Friends opening this page can check directly without running anything themselves — the checks still go through the host phone&rsquo;s backend, so it needs to stay running.</p>
@@ -807,25 +807,14 @@
     var pill = $("backendStatus"), txt = $("backendStatusText");
     if(!pill || !txt) return;
     pill.classList.remove("ok"); pill.classList.remove("bad");
-    if(state === "ok"){
+    if(state === "ok" || state === "browser"){
       pill.classList.add("ok");
-      var via = "";
-      if(backendBase){
-        if(backendBase.indexOf("https://") === 0){
-          via = " (public tunnel: " + backendBase.replace("https://", "") + ")";
-        } else {
-          var port = backendBase.split(":").pop();
-          via = port ? " (port " + port + ")" : "";
-        }
-      }
-      txt.textContent = "Backend: Connected" + via + " — ready to check.";
+      txt.textContent = "Online";
     } else if(state === "bad"){
       pill.classList.add("bad");
-      txt.textContent = "Backend: Not reachable — on the host phone, open Termux, run python backend.py and keep the tunnel running, then tap Recheck.";
-    } else if(state === "browser"){
-      txt.textContent = "Direct from browser — no backend needed.";
+      txt.textContent = "Offline";
     } else {
-      txt.textContent = "Backend: checking…";
+      txt.textContent = "Offline";
     }
   }
   function probeBackend(){
