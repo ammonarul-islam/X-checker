@@ -41,7 +41,7 @@ MAX_MESSAGE = 2000
 MIN_PASSWORD = 6
 MAX_PASSWORD = 128
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB (pictures and message files)
-MAX_STORY_VIDEO_BYTES = 20 * 1024 * 1024  # 20 MB (story videos only)
+MAX_STORY_VIDEO_BYTES = 100 * 1024 * 1024  # 100 MB (story videos only)
 # Allow a little multipart overhead above the largest file cap; the exact
 # per-kind file size is checked again in save_upload().
 app.config["MAX_CONTENT_LENGTH"] = MAX_STORY_VIDEO_BYTES + 1024 * 1024
@@ -305,7 +305,7 @@ def save_upload(file_storage, images_only=False, story_media=False):
     Returns (stored_name, original_name, size, kind) or an error response tuple
     via raising ValueError with a user-facing message.
     kind is 'image', 'video' (story videos only) or 'file'.
-    Caps: pictures and message files 10 MB; story videos 20 MB.
+    Caps: pictures and message files 10 MB; story videos 100 MB.
     """
     if file_storage is None or not file_storage.filename:
         raise ValueError("No file was selected.")
@@ -328,7 +328,7 @@ def save_upload(file_storage, images_only=False, story_media=False):
         raise ValueError("That file is empty.")
     if story_media and ext in VIDEO_EXTENSIONS:
         if size > MAX_STORY_VIDEO_BYTES:
-            raise ValueError("Video is too large. The limit is 20 MB.")
+            raise ValueError("Video is too large. The limit is 100 MB.")
     elif size > MAX_UPLOAD_BYTES:
         if story_media:
             raise ValueError("Picture is too large. The limit is 10 MB.")
@@ -886,7 +886,7 @@ def send_message(username):
 
 
 # ---------------------------------------------------------------- stories
-# Stories (pictures up to 10 MB, videos up to 20 MB) live for 24 hours,
+# Stories (pictures up to 10 MB, videos up to 100 MB) live for 24 hours,
 # then the row AND the media file are deleted so the small server disk
 # never fills up. Cleanup is lazy (no cron): it runs at startup and on
 # every story fetch/create.
@@ -1025,7 +1025,7 @@ def method_not_allowed(_e):
 def too_large(_e):
     return err(
         "File is too large. Pictures and files are limited to 10 MB, "
-        "story videos to 20 MB.",
+        "story videos to 100 MB.",
         413,
     )
 

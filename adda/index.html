@@ -1175,8 +1175,8 @@ $("storyInput").addEventListener("change", function () {
     alert("Please choose a picture or a video for your story.");
     return;
   }
-  if (isVideo && file.size > 20 * 1024 * 1024) {
-    alert("Video is too large. The limit is 20 MB.");
+  if (isVideo && file.size > 100 * 1024 * 1024) {
+    alert("Video is too large. The limit is 100 MB.");
     return;
   }
   if (!isVideo && file.size > 10 * 1024 * 1024) {
