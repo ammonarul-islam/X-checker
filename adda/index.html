@@ -135,31 +135,79 @@
   #authView .btn-primary { width: 100%; padding: 13px; font-size: 17px; border-radius: 10px; }
   #authView .switch { margin-top: 16px; color: var(--muted); }
 
-  /* app shell */
+  /* app shell: wordmark row + Facebook-style icon tab bar */
   #topbar {
     position: sticky; top: 0; z-index: 20; background: var(--surface);
-    display: flex; align-items: center; gap: 8px; padding: 8px 14px;
     border-bottom: 1px solid var(--border);
   }
-  #topbar .logo { font-size: 27px; font-weight: 800; letter-spacing: -.5px; flex: 1; }
-  main { max-width: 640px; margin: 0 auto; padding: 10px 12px 92px; }
-  #bottomNav {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface);
-    border-top: 1px solid var(--border); display: flex;
-    padding-bottom: env(safe-area-inset-bottom);
+  .topbar-row { max-width: 640px; margin: 0 auto; padding: 8px 14px 0; display: flex; align-items: center; }
+  #topbar .logo { font-size: 27px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
+  #tabBar { max-width: 640px; margin: 0 auto; display: flex; }
+  #tabBar button {
+    flex: 1; border: 0; background: transparent; padding: 9px 0 7px; position: relative;
+    color: var(--muted); border-bottom: 3px solid transparent;
+    display: flex; align-items: center; justify-content: center;
   }
-  #bottomNav button {
-    flex: 1; border: 0; background: transparent; padding: 7px 0 6px;
-    color: var(--muted); font-size: 12px; font-weight: 600; position: relative;
-    display: flex; flex-direction: column; align-items: center; gap: 1px;
-  }
-  #bottomNav button svg { width: 25px; height: 25px; fill: currentColor; }
-  #bottomNav button.active { color: var(--accent); }
+  #tabBar button svg { width: 27px; height: 27px; fill: currentColor; }
+  #tabBar button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  main { max-width: 640px; margin: 0 auto; padding: 10px 12px 84px; }
   .nav-badge {
-    position: absolute; top: 2px; right: calc(50% - 24px); min-width: 18px; height: 18px;
+    position: absolute; top: 3px; right: calc(50% - 27px); min-width: 18px; height: 18px;
     border-radius: 9px; background: #e41e3f; color: #fff; font-size: 11px; font-weight: 700;
     display: flex; align-items: center; justify-content: center; padding: 0 5px;
   }
+  .page-title { font-size: 28px; font-weight: 800; margin: 8px 2px 10px; }
+  img.avatar { display: block; object-fit: cover; background: var(--surface-2); }
+  .avatar.large { width: 72px; height: 72px; font-size: 30px; }
+
+  /* stories row */
+  .stories-row {
+    display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 12px;
+    scrollbar-width: none;
+  }
+  .stories-row::-webkit-scrollbar { display: none; }
+  .story-item {
+    border: 0; background: transparent; padding: 0; flex: 0 0 auto; width: 68px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--text);
+  }
+  .story-ring {
+    position: relative; width: 64px; height: 64px; border-radius: 50%;
+    padding: 3px; border: 3px solid var(--accent); display: block;
+  }
+  .story-ring.seen, .story-ring.none { border-color: var(--border-strong); }
+  .story-ring .avatar { width: 100%; height: 100%; font-size: 24px; }
+  .story-plus {
+    position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px;
+    border-radius: 50%; background: var(--accent); color: #fff; font-size: 16px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg);
+    line-height: 1; cursor: pointer; padding: 0;
+  }
+  .story-name {
+    font-size: 12px; max-width: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* story viewer */
+  #storyOverlay { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; }
+  .story-view { position: relative; flex: 1; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; }
+  .story-progress { display: flex; gap: 4px; padding: 12px 12px 0; }
+  .story-progress .seg { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); overflow: hidden; }
+  .story-progress .seg i { display: block; height: 100%; width: 0; background: #fff; }
+  .story-progress .seg.done i { width: 100%; }
+  .story-progress .seg.now i { transition: width 5s linear; width: 100%; }
+  .story-head { display: flex; align-items: center; gap: 10px; padding: 12px; color: #fff; }
+  .story-head .name { font-weight: 700; }
+  .story-head .time { color: rgba(255,255,255,.75); font-size: 13px; }
+  .story-head .grow { flex: 1; }
+  #storyClose {
+    border: 0; background: transparent; color: #fff; width: 40px; height: 40px;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  }
+  #storyClose svg { width: 26px; height: 26px; fill: currentColor; }
+  .story-img-wrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #storyImg { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .story-tap { position: absolute; top: 100px; bottom: 0; width: 35%; border: 0; background: transparent; padding: 0; }
+  .story-tap.prev { left: 0; }
+  .story-tap.next { right: 0; }
 
   h2.section { font-size: 20px; margin: 16px 2px 8px; }
   h2.section:first-child { margin-top: 4px; }
@@ -184,16 +232,23 @@
   .conv.unread .name, .conv.unread .last { font-weight: 700; color: var(--text); }
   .conv .side { text-align: right; flex: 0 0 auto; }
   .conv .time { color: var(--muted); font-size: 12px; }
-  .unread-dot {
-    display: inline-flex; min-width: 20px; height: 20px; border-radius: 10px; margin-top: 3px;
-    background: var(--accent); color: #fff; font-size: 12px; font-weight: 700;
-    align-items: center; justify-content: center; padding: 0 6px;
+  .conv.unread .time { color: var(--accent); font-weight: 700; }
+  .unread-pill {
+    display: inline-flex; min-width: 18px; height: 18px; border-radius: 9px;
+    background: #e41e3f; color: #fff; font-size: 11px; font-weight: 700;
+    align-items: center; justify-content: center; padding: 0 5px;
+    vertical-align: -3px; margin-right: 5px;
   }
+  .seen-tick {
+    display: inline-flex; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); align-items: center; justify-content: center; margin-top: 3px;
+  }
+  .seen-tick svg { width: 12px; height: 12px; fill: #fff; }
 
   /* thread */
   #view-thread { display: flex; flex-direction: column; }
   #threadHead {
-    position: sticky; top: 53px; z-index: 15; background: var(--bg);
+    position: sticky; top: 0; z-index: 15; background: var(--bg);
     display: flex; align-items: center; gap: 8px; padding: 7px 2px;
     border-bottom: 1px solid var(--border);
   }
@@ -239,6 +294,17 @@
   #sendBtn.ready { display: inline-flex; }
 
   /* feed / posts */
+  .composer-bar { display: flex; align-items: center; gap: 10px; }
+  .composer-pill {
+    flex: 1; min-width: 0; border: 0; text-align: left; background: var(--surface-2);
+    color: var(--muted); border-radius: 22px; padding: 11px 16px; font-size: 16px;
+  }
+  .photo-btn {
+    border: 0; background: transparent; padding: 2px 4px; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    font-size: 12px; font-weight: 600; flex: 0 0 auto;
+  }
+  .photo-btn svg { width: 28px; height: 28px; fill: #45bd62; }
   .composer-preview { margin-top: 10px; }
   .composer-preview img { max-width: 100%; max-height: 320px; border-radius: 12px; display: block; }
   .composer textarea {
@@ -267,9 +333,26 @@
   .comment-form { display: flex; gap: 8px; align-items: center; }
   .comment-form input { flex: 1; border: 0; background: var(--surface-2); border-radius: 20px; padding: 9px 14px; }
 
+  /* friends: friend-request rows like the Facebook app */
+  .request-row { display: flex; gap: 14px; padding: 12px 2px; }
+  .request-row + .request-row { border-top: 1px solid var(--surface-2); }
+  .request-row .grow { flex: 1; min-width: 0; }
+  .request-row .name { font-weight: 700; font-size: 17px; margin: 2px 0 9px; }
+  .request-row .name a { color: var(--text); }
+  .request-btns { display: flex; gap: 8px; }
+  .request-btns .btn { flex: 1; padding: 9px; border-radius: 9px; }
+
   /* profile */
   .profile-head { text-align: center; padding: 20px 14px; }
   .profile-head .avatar { width: 92px; height: 92px; font-size: 42px; margin: 0 auto 10px; }
+  .profile-avatar-wrap { position: relative; width: 92px; margin: 0 auto 10px; }
+  .profile-avatar-wrap .avatar { margin: 0; }
+  .avatar-cam {
+    position: absolute; right: 0; bottom: 0; width: 32px; height: 32px; border-radius: 50%;
+    border: 2px solid var(--card); background: var(--btn-bg); color: var(--text);
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .avatar-cam svg { width: 18px; height: 18px; fill: currentColor; }
   .profile-head h2 { margin: 0; font-size: 26px; }
   .profile-head .bio { margin-top: 8px; white-space: pre-wrap; }
   .field { margin-bottom: 12px; }
@@ -377,13 +460,31 @@
 <!-- App -->
 <section id="appView" class="hidden">
   <header id="topbar">
-    <span class="logo">Adda</span>
+    <div class="topbar-row"><span class="logo">Adda</span></div>
+    <nav id="tabBar">
+      <button data-view="feed" class="active" aria-label="Feed">
+        <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      </button>
+      <button data-view="friends" aria-label="Friends">
+        <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+        <span class="nav-badge hidden" id="friendsBadge"></span>
+      </button>
+      <button data-view="chats" aria-label="Messages">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.14 2 11.25c0 2.92 1.47 5.5 3.75 7.13V22l3.4-1.87c.9.25 1.85.38 2.85.38 5.52 0 10-4.14 10-9.26S17.52 2 12 2zm1.06 12.44-2.6-2.78-5.08 2.78 5.6-5.94 2.66 2.78 4.98-2.78-5.56 5.94z"/></svg>
+        <span class="nav-badge hidden" id="chatsBadge"></span>
+      </button>
+      <button data-view="profile" aria-label="Profile">
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      </button>
+    </nav>
   </header>
 
   <main>
-    <!-- Chats -->
-    <div id="view-chats">
-      <div class="search-row" style="margin:4px 0 8px">
+    <!-- Messages -->
+    <div id="view-chats" class="hidden">
+      <h1 class="page-title">Messages</h1>
+      <div class="stories-row" id="storiesRowChats"></div>
+      <div class="search-row" style="margin:0 0 8px">
         <input id="chatSearch" placeholder="Search chats" />
       </div>
       <div id="convList"><p class="muted">Loading...</p></div>
@@ -395,7 +496,7 @@
         <button class="icon-btn" id="threadBack" aria-label="Back">
           <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
         </button>
-        <div class="avatar small" id="threadAvatar">?</div>
+        <span id="threadAvatar"></span>
         <div class="who">
           <div class="name" id="threadName"></div>
           <div class="muted" id="threadUsername" style="font-size:13px"></div>
@@ -408,7 +509,7 @@
 
     <!-- Friends -->
     <div id="view-friends" class="hidden">
-      <h2 class="section">Find friends</h2>
+      <h1 class="page-title">Friends</h1>
       <div class="card">
         <div class="search-row">
           <input id="searchInput" placeholder="Search by name or username" />
@@ -416,40 +517,53 @@
         </div>
         <div id="searchResults"></div>
       </div>
-      <h2 class="section">Friend requests</h2>
+      <h2 class="section" id="requestsTitle">Friend requests</h2>
       <div class="card" id="requestsCard"><p class="muted">Loading...</p></div>
-      <h2 class="section">My friends</h2>
+      <h2 class="section">Your friends</h2>
       <div class="card" id="friendsCard"><p class="muted">Loading...</p></div>
     </div>
 
     <!-- Feed -->
-    <div id="view-feed" class="hidden">
+    <div id="view-feed">
       <div class="card composer">
-        <textarea id="postCaption" placeholder="Write a caption (optional)"></textarea>
-        <div class="composer-preview hidden" id="postPreviewWrap">
-          <img id="postPreview" alt="Selected picture" />
+        <div class="composer-bar">
+          <span id="composerAvatar"></span>
+          <button class="composer-pill" id="composerPill">What's on your mind?</button>
+          <button class="photo-btn" id="pickPostPhoto">
+            <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+            <span>Photo</span>
+          </button>
         </div>
         <p class="error" id="postError"></p>
-        <div class="row">
-          <button class="btn btn-small" id="pickPostPhoto">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="#45bd62" style="vertical-align:-3px"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
-            Add photo
-          </button>
-          <span class="grow"></span>
-          <button class="btn btn-primary" id="postBtn" disabled>Post</button>
+        <div id="composerExpand" class="hidden">
+          <textarea id="postCaption" placeholder="Write a caption (optional)"></textarea>
+          <div class="composer-preview hidden" id="postPreviewWrap">
+            <img id="postPreview" alt="Selected picture" />
+          </div>
+          <div class="row">
+            <span class="grow"></span>
+            <button class="btn btn-primary" id="postBtn" disabled>Post</button>
+          </div>
         </div>
         <input type="file" id="postPhotoInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" />
       </div>
+      <div class="stories-row" id="storiesRowFeed"></div>
       <div id="feedList"></div>
     </div>
 
     <!-- My profile -->
     <div id="view-profile" class="hidden">
       <div class="card profile-head">
-        <div class="avatar" id="myAvatar">?</div>
+        <div class="profile-avatar-wrap">
+          <span id="myAvatar"></span>
+          <button class="avatar-cam" id="avatarCamBtn" aria-label="Change profile photo">
+            <svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+          </button>
+        </div>
         <h2 id="myName"></h2>
         <div class="muted" id="myUsername"></div>
         <p class="bio" id="myBio"></p>
+        <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" />
       </div>
       <div class="card">
         <h2 class="section" style="margin-top:0">Edit profile</h2>
@@ -492,7 +606,7 @@
     <div id="view-user" class="hidden">
       <p><a id="userBack">&larr; Back</a></p>
       <div class="card profile-head">
-        <div class="avatar" id="userAvatar">?</div>
+        <span id="userAvatar"></span>
         <h2 id="userName"></h2>
         <div class="muted" id="userUsername"></div>
         <p class="bio" id="userBio"></p>
@@ -521,25 +635,29 @@
     </div>
   </div>
 
-  <nav id="bottomNav">
-    <button data-view="chats" class="active">
-      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.14 2 11.25c0 2.92 1.47 5.5 3.75 7.13V22l3.4-1.87c.9.25 1.85.38 2.85.38 5.52 0 10-4.14 10-9.26S17.52 2 12 2zm1.06 12.44-2.6-2.78-5.08 2.78 5.6-5.94 2.66 2.78 4.98-2.78-5.56 5.94z"/></svg>
-      Chats<span class="nav-badge hidden" id="chatsBadge"></span>
-    </button>
-    <button data-view="friends">
-      <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-      Friends
-    </button>
-    <button data-view="feed">
-      <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-      Feed
-    </button>
-    <button data-view="profile">
-      <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-      Profile
-    </button>
-  </nav>
 </section>
+
+<!-- Story viewer -->
+<div id="storyOverlay" class="hidden">
+  <div class="story-view">
+    <div class="story-progress" id="storyProgress"></div>
+    <div class="story-head">
+      <span id="storyAvatar"></span>
+      <div>
+        <div class="name" id="storyName"></div>
+        <div class="time" id="storyTime"></div>
+      </div>
+      <span class="grow"></span>
+      <button id="storyClose" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div class="story-img-wrap"><img id="storyImg" alt="Story" /></div>
+    <button class="story-tap prev" id="storyPrev" aria-label="Previous story"></button>
+    <button class="story-tap next" id="storyNext" aria-label="Next story"></button>
+  </div>
+</div>
+<input type="file" id="storyInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" />
 
 <div id="postOverlay" class="hidden">
   <div class="sheet">
@@ -555,12 +673,15 @@ var BACKEND_BASES = ["https://ammonarul.pythonanywhere.com", "http://127.0.0.1:5
 var backendBase = null;
 var token = localStorage.getItem("adda-token") || "";
 var me = null;
-var currentView = "chats";
+var currentView = "feed";
+var prevView = "feed";
 var threadUser = null;
 var threadMessages = [];
 var pollTimer = null;
-var convTimer = null;
+var badgeTimer = null;
 var conversationsCache = [];
+var requestsCache = [];
+var storiesCache = [];
 
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -580,6 +701,10 @@ function avatarColor(seed) {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 function avatarHtml(user, sizeClass) {
+  if (user && user.avatar_url) {
+    return '<img class="avatar ' + (sizeClass || "") + '" src="' +
+      esc(fileUrl(user.avatar_url)) + '" alt="" loading="lazy" />';
+  }
   return '<div class="avatar ' + (sizeClass || "") + '" style="background:' +
     avatarColor(user.username) + '">' + esc(initial(user.display_name)) + "</div>";
 }
@@ -662,28 +787,54 @@ document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
 applyTheme(document.documentElement.getAttribute("data-theme") || "light", false);
 
 // ---------------------------------------------------------------- views
+var TAB_VIEWS = ["feed", "friends", "chats", "profile"];
 function showView(name) {
+  if (TAB_VIEWS.indexOf(currentView) >= 0 && name !== currentView) {
+    prevView = currentView;
+  }
   currentView = name;
   ["chats", "thread", "friends", "feed", "profile", "user"].forEach(function (v) {
     $("view-" + v).classList.toggle("hidden", v !== name);
   });
-  document.querySelectorAll("#bottomNav button").forEach(function (b) {
+  document.querySelectorAll("#tabBar button").forEach(function (b) {
     var v = b.getAttribute("data-view");
     b.classList.toggle("active", v === name || (name === "thread" && v === "chats"));
   });
+  $("topbar").classList.toggle("hidden", name === "thread");
   $("composerBar").classList.toggle("hidden", name !== "thread");
-  $("bottomNav").classList.toggle("hidden", name === "thread");
   if (name !== "thread") stopPolling();
-  if (name === "chats") { loadConversations(); startConvPolling(); }
-  else stopConvPolling();
+  if (name === "chats") { loadConversations(); loadStories(); }
   if (name === "friends") { loadRequests(); loadFriends(); }
-  if (name === "feed") loadFeed();
+  if (name === "feed") { loadFeed(); loadStories(); }
   if (name === "profile") loadMyProfile();
   window.scrollTo(0, 0);
 }
-document.querySelectorAll("#bottomNav button").forEach(function (b) {
+document.querySelectorAll("#tabBar button").forEach(function (b) {
   b.addEventListener("click", function () { showView(b.getAttribute("data-view")); });
 });
+
+// Tab badges (friend requests + unread messages), refreshed in background.
+function setBadge(id, count) {
+  var badge = $(id);
+  badge.textContent = count > 99 ? "99+" : count;
+  badge.classList.toggle("hidden", !count);
+}
+function refreshCounts() {
+  loadConversations();
+  api("/api/friend-requests").then(function (d) {
+    requestsCache = d.requests;
+    setBadge("friendsBadge", d.requests.length);
+    if (currentView === "friends") renderRequests();
+  }).catch(function () { /* keep old badge on transient errors */ });
+  loadStories();
+}
+function startBadgePolling() {
+  stopBadgePolling();
+  badgeTimer = setInterval(refreshCounts, 12000);
+}
+function stopBadgePolling() {
+  if (badgeTimer) { clearInterval(badgeTimer); badgeTimer = null; }
+}
 
 // ---------------------------------------------------------------- chats list
 function lastPreview(c) {
@@ -712,37 +863,33 @@ function renderConversations() {
   }
   box.innerHTML = list.map(function (c) {
     var unread = c.unread_count > 0;
+    var seenTick = c.last_message && c.last_message.mine && c.last_message.seen_at
+      ? '<span class="seen-tick"><svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></span>'
+      : "";
     return '<div class="conv' + (unread ? " unread" : "") + '" data-conv="' + esc(c.username) + '">' +
       avatarHtml(c) +
       '<div class="grow"><div class="name">' + esc(c.display_name) + "</div>" +
-      '<div class="last">' + esc(lastPreview(c)) + "</div></div>" +
+      '<div class="last">' +
+        (unread ? '<span class="unread-pill">' + c.unread_count + "</span>" : "") +
+        esc(lastPreview(c)) + "</div></div>" +
       '<div class="side">' +
         (c.last_message ? '<div class="time">' + esc(fmtTime(c.last_message.created_at)) + "</div>" : "") +
-        (unread ? '<span class="unread-dot">' + c.unread_count + "</span>" : "") +
+        seenTick +
       "</div></div>";
   }).join("");
   box.querySelectorAll("[data-conv]").forEach(function (el) {
     el.addEventListener("click", function () { openThread(el.getAttribute("data-conv")); });
   });
-  var total = conversationsCache.reduce(function (s, c) { return s + (c.unread_count || 0); }, 0);
-  var badge = $("chatsBadge");
-  badge.textContent = total;
-  badge.classList.toggle("hidden", total === 0);
 }
 function loadConversations() {
   return api("/api/conversations").then(function (d) {
     conversationsCache = d.conversations;
+    var total = conversationsCache.reduce(function (s, c) { return s + (c.unread_count || 0); }, 0);
+    setBadge("chatsBadge", total);
     if (currentView === "chats") renderConversations();
   }).catch(function () { /* keep old list on transient errors */ });
 }
 $("chatSearch").addEventListener("input", renderConversations);
-function startConvPolling() {
-  stopConvPolling();
-  convTimer = setInterval(loadConversations, 5000);
-}
-function stopConvPolling() {
-  if (convTimer) { clearInterval(convTimer); convTimer = null; }
-}
 
 // ---------------------------------------------------------------- thread
 var TICK_SVG = '<svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
@@ -769,8 +916,7 @@ function messageHtml(m, otherUser, showAvatar) {
   var side = "";
   if (!m.mine) {
     side = showAvatar && otherUser
-      ? '<div class="avatar tiny" style="background:' + avatarColor(otherUser.username) +
-        '">' + esc(initial(otherUser.display_name)) + "</div>"
+      ? avatarHtml(otherUser, "tiny")
       : '<span class="spacer"></span>';
   }
   return '<div class="msg-row' + (m.mine ? " mine" : "") + '">' + side + inner + "</div>";
@@ -799,8 +945,7 @@ function renderThread(otherUser) {
   if (!isLastOverall) { line.innerHTML = ""; return; }
   if (lastMine.seen_at) {
     line.innerHTML = "<span>Seen</span>" +
-      (otherUser ? '<span class="avatar tiny" style="background:' +
-        avatarColor(otherUser.username) + '">' + esc(initial(otherUser.display_name)) + "</span>" : "");
+      (otherUser ? avatarHtml(otherUser, "tiny") : "");
   } else if (lastMine.delivered_at) {
     line.innerHTML = DOUBLE_TICK_SVG + "<span>Delivered</span>";
   } else {
@@ -851,9 +996,7 @@ function openThread(username) {
     if (threadOther) {
       $("threadName").textContent = threadOther.display_name;
       $("threadUsername").textContent = "@" + threadOther.username;
-      var av = $("threadAvatar");
-      av.textContent = initial(threadOther.display_name);
-      av.style.background = avatarColor(threadOther.username);
+      $("threadAvatar").innerHTML = avatarHtml(threadOther, "small");
     }
     scrollThreadToBottom();
     startPolling();
@@ -936,6 +1079,158 @@ $("msgFileInput").addEventListener("change", function () {
   sendAttachment(this.files[0]);
   this.value = "";
 });
+
+// ---------------------------------------------------------------- stories
+// Stories disappear after 24 hours (the server deletes row + file).
+var seenStoryIds = {};
+try {
+  JSON.parse(localStorage.getItem("adda-seen-stories") || "[]").forEach(function (id) {
+    seenStoryIds[id] = true;
+  });
+} catch (e) { seenStoryIds = {}; }
+function markStorySeen(id) {
+  if (seenStoryIds[id]) return;
+  seenStoryIds[id] = true;
+  var ids = Object.keys(seenStoryIds).slice(-300);
+  try { localStorage.setItem("adda-seen-stories", JSON.stringify(ids)); } catch (e) { /* ignore */ }
+}
+function groupSeen(group) {
+  return group.stories.every(function (s) { return seenStoryIds[s.id]; });
+}
+var storiesSig = "";
+function loadStories() {
+  if (!me) return Promise.resolve();
+  return api("/api/stories").then(function (d) {
+    storiesCache = d.groups;
+    var sig = storiesCache.map(function (g) {
+      return g.user.id + ":" + g.stories.map(function (s) { return s.id; }).join(",");
+    }).join("|") + "#" + (me.avatar_url || "");
+    if (sig !== storiesSig) {
+      storiesSig = sig;
+      renderStoriesRows();
+    }
+  }).catch(function () { /* keep old row on transient errors */ });
+}
+function renderStoriesRows() {
+  ["storiesRowFeed", "storiesRowChats"].forEach(function (id) {
+    var box = $(id);
+    if (!box || !me) return;
+    var mine = null;
+    storiesCache.forEach(function (g) { if (g.user.id === me.id) mine = g; });
+    var html =
+      '<button class="story-item" data-story-me="1">' +
+        '<span class="story-ring' + (mine ? "" : " none") + '">' + avatarHtml(me) +
+          '<span class="story-plus" data-story-add="1">+</span></span>' +
+        '<span class="story-name">Your story</span></button>';
+    html += storiesCache.filter(function (g) { return g.user.id !== me.id; })
+      .map(function (g) {
+        return '<button class="story-item" data-story-user="' + esc(g.user.username) + '">' +
+          '<span class="story-ring' + (groupSeen(g) ? " seen" : "") + '">' +
+            avatarHtml(g.user) + "</span>" +
+          '<span class="story-name">' + esc(g.user.display_name) + "</span></button>";
+      }).join("");
+    box.innerHTML = html;
+    box.querySelectorAll("[data-story-me]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        if (mine) openStoryViewer(me.username);
+        else $("storyInput").click();
+      });
+    });
+    box.querySelectorAll("[data-story-add]").forEach(function (el) {
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        $("storyInput").click();
+      });
+    });
+    box.querySelectorAll("[data-story-user]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        openStoryViewer(el.getAttribute("data-story-user"));
+      });
+    });
+  });
+}
+$("storyInput").addEventListener("change", function () {
+  var file = this.files[0];
+  this.value = "";
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    alert("Picture is too large. The limit is 10 MB.");
+    return;
+  }
+  var fd = new FormData();
+  fd.append("image", file);
+  api("/api/stories", { method: "POST", formData: fd })
+    .then(function () { storiesSig = ""; return loadStories(); })
+    .catch(function (e) { alert(e.message); });
+});
+
+// Story viewer: tap right/left (or wait 5s) to move through stories.
+var viewerGroup = 0;
+var viewerIndex = 0;
+var viewerTimer = null;
+function openStoryViewer(username) {
+  var idx = -1;
+  storiesCache.forEach(function (g, i) {
+    if (g.user.username.toLowerCase() === String(username).toLowerCase()) idx = i;
+  });
+  if (idx < 0) return;
+  viewerGroup = idx;
+  viewerIndex = 0;
+  $("storyOverlay").classList.remove("hidden");
+  renderStory();
+}
+function closeStoryViewer() {
+  $("storyOverlay").classList.add("hidden");
+  if (viewerTimer) { clearTimeout(viewerTimer); viewerTimer = null; }
+  storiesSig = "";  // re-render rings so seen state shows
+  renderStoriesRows();
+}
+function renderStory() {
+  var group = storiesCache[viewerGroup];
+  if (!group) { closeStoryViewer(); return; }
+  var story = group.stories[viewerIndex];
+  if (!story) { closeStoryViewer(); return; }
+  markStorySeen(story.id);
+  $("storyAvatar").innerHTML = avatarHtml(group.user, "small");
+  $("storyName").textContent = group.user.id === me.id ? "Your story" : group.user.display_name;
+  var ago = fmtTime(story.created_at);
+  $("storyTime").textContent = ago === "now" ? "Just now" : ago + " ago";
+  $("storyImg").src = fileUrl(story.image_url);
+  $("storyProgress").innerHTML = group.stories.map(function (_s, i) {
+    return '<span class="seg' + (i < viewerIndex ? " done" : "") + '"><i></i></span>';
+  }).join("");
+  var segs = $("storyProgress").querySelectorAll(".seg");
+  if (viewerTimer) clearTimeout(viewerTimer);
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      if (segs[viewerIndex]) segs[viewerIndex].classList.add("now");
+    });
+  });
+  viewerTimer = setTimeout(nextStory, 5000);
+}
+function nextStory() {
+  var group = storiesCache[viewerGroup];
+  if (!group) { closeStoryViewer(); return; }
+  viewerIndex++;
+  if (viewerIndex >= group.stories.length) {
+    viewerGroup++;
+    viewerIndex = 0;
+    if (viewerGroup >= storiesCache.length) { closeStoryViewer(); return; }
+  }
+  renderStory();
+}
+function prevStory() {
+  viewerIndex--;
+  if (viewerIndex < 0) {
+    viewerGroup--;
+    if (viewerGroup < 0) { viewerGroup = 0; viewerIndex = 0; }
+    else viewerIndex = storiesCache[viewerGroup].stories.length - 1;
+  }
+  renderStory();
+}
+$("storyNext").addEventListener("click", nextStory);
+$("storyPrev").addEventListener("click", prevStory);
+$("storyClose").addEventListener("click", closeStoryViewer);
 
 // ---------------------------------------------------------------- posts
 var LIKE_SVG = '<svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
@@ -1047,6 +1342,7 @@ function loadFeed() {
 
 var postPhotoFile = null;
 $("pickPostPhoto").addEventListener("click", function () { $("postPhotoInput").click(); });
+$("composerPill").addEventListener("click", function () { $("postPhotoInput").click(); });
 $("postPhotoInput").addEventListener("change", function () {
   var file = this.files[0];
   this.value = "";
@@ -1057,6 +1353,7 @@ $("postPhotoInput").addEventListener("change", function () {
   }
   postPhotoFile = file;
   $("postError").textContent = "";
+  $("composerExpand").classList.remove("hidden");
   var reader = new FileReader();
   reader.onload = function () {
     $("postPreview").src = reader.result;
@@ -1080,6 +1377,7 @@ $("postBtn").addEventListener("click", function () {
       postPhotoFile = null;
       $("postCaption").value = "";
       $("postPreviewWrap").classList.add("hidden");
+      $("composerExpand").classList.add("hidden");
       loadFeed();
     })
     .catch(function (e) {
@@ -1168,32 +1466,43 @@ $("searchBtn").addEventListener("click", doSearch);
 $("searchInput").addEventListener("keydown", function (ev) {
   if (ev.key === "Enter") doSearch();
 });
+function renderRequests() {
+  var box = $("requestsCard");
+  $("requestsTitle").textContent =
+    "Friend requests" + (requestsCache.length ? " (" + requestsCache.length + ")" : "");
+  if (!requestsCache.length) {
+    box.innerHTML = '<div class="empty-box">No friend requests yet.</div>';
+    return;
+  }
+  box.innerHTML = requestsCache.map(function (u) {
+    return '<div class="request-row">' + avatarHtml(u, "large") +
+      '<div class="grow"><div class="name"><a data-user="' + esc(u.username) + '">' +
+        esc(u.display_name) + "</a></div>" +
+      '<div class="request-btns">' +
+        '<button class="btn btn-primary" data-accept="' + u.request_id + '">Confirm</button>' +
+        '<button class="btn" data-decline="' + u.request_id + '">Delete</button>' +
+      "</div></div></div>";
+  }).join("");
+  bindUserLinks(box);
+  box.querySelectorAll("[data-accept]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      api("/api/friend-requests/" + b.getAttribute("data-accept") + "/accept", { method: "POST" })
+        .then(function () { loadRequests(); loadFriends(); loadConversations(); loadStories(); })
+        .catch(function (e) { alert(e.message); });
+    });
+  });
+  box.querySelectorAll("[data-decline]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      api("/api/friend-requests/" + b.getAttribute("data-decline") + "/decline", { method: "POST" })
+        .then(loadRequests).catch(function (e) { alert(e.message); });
+    });
+  });
+}
 function loadRequests() {
   api("/api/friend-requests").then(function (d) {
-    var box = $("requestsCard");
-    if (!d.requests.length) {
-      box.innerHTML = '<div class="empty-box">No friend requests yet.</div>';
-      return;
-    }
-    box.innerHTML = d.requests.map(function (u) {
-      return personRow(u,
-        '<button class="btn btn-primary btn-small" data-accept="' + u.request_id + '">Confirm</button> ' +
-        '<button class="btn btn-small" data-decline="' + u.request_id + '">Delete</button>');
-    }).join("");
-    bindUserLinks(box);
-    box.querySelectorAll("[data-accept]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        api("/api/friend-requests/" + b.getAttribute("data-accept") + "/accept", { method: "POST" })
-          .then(function () { loadRequests(); loadFriends(); loadConversations(); })
-          .catch(function (e) { alert(e.message); });
-      });
-    });
-    box.querySelectorAll("[data-decline]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        api("/api/friend-requests/" + b.getAttribute("data-decline") + "/decline", { method: "POST" })
-          .then(loadRequests).catch(function (e) { alert(e.message); });
-      });
-    });
+    requestsCache = d.requests;
+    setBadge("friendsBadge", d.requests.length);
+    renderRequests();
   }).catch(function (e) { alert(e.message); });
 }
 function loadFriends() {
@@ -1215,11 +1524,13 @@ function loadFriends() {
 }
 
 // ---------------------------------------------------------------- profiles
+function renderMyAvatar() {
+  $("myAvatar").innerHTML = avatarHtml(me);
+  $("composerAvatar").innerHTML = avatarHtml(me, "small");
+}
 function loadMyProfile() {
   if (!me) return;
-  var av = $("myAvatar");
-  av.textContent = initial(me.display_name);
-  av.style.background = avatarColor(me.username);
+  renderMyAvatar();
   $("myName").textContent = me.display_name;
   $("myUsername").textContent = "@" + me.username;
   $("myBio").textContent = me.bio || "";
@@ -1229,6 +1540,27 @@ function loadMyProfile() {
     renderPhotoGrid($("myPosts"), d.posts, "You have not posted any photos yet.");
   }).catch(function (e) { alert(e.message); });
 }
+$("avatarCamBtn").addEventListener("click", function () { $("avatarInput").click(); });
+$("myAvatar").addEventListener("click", function () { $("avatarInput").click(); });
+$("avatarInput").addEventListener("change", function () {
+  var file = this.files[0];
+  this.value = "";
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    alert("Picture is too large. The limit is 10 MB.");
+    return;
+  }
+  var fd = new FormData();
+  fd.append("image", file);
+  api("/api/me/avatar", { method: "POST", formData: fd })
+    .then(function (d) {
+      me = d.user;
+      renderMyAvatar();
+      storiesSig = "";
+      renderStoriesRows();
+    })
+    .catch(function (e) { alert(e.message); });
+});
 $("saveProfileBtn").addEventListener("click", function () {
   $("profileError").textContent = "";
   api("/api/me", {
@@ -1248,9 +1580,7 @@ function openUser(username) {
   api("/api/users/" + encodeURIComponent(username)).then(function (d) {
     var p = d.profile;
     showView("user");
-    var av = $("userAvatar");
-    av.textContent = initial(p.display_name);
-    av.style.background = avatarColor(p.username);
+    $("userAvatar").innerHTML = avatarHtml(p);
     $("userName").textContent = p.display_name;
     $("userUsername").textContent = "@" + p.username;
     $("userBio").textContent = p.bio || "";
@@ -1267,21 +1597,25 @@ function openUser(username) {
                                   : "Add this person as a friend to see their photos.");
   }).catch(function (e) { alert(e.message); });
 }
-$("userBack").addEventListener("click", function () { showView("chats"); });
+$("userBack").addEventListener("click", function () { showView(prevView); });
 
 // ---------------------------------------------------------------- auth
 function enterApp(user) {
   me = user;
   $("authView").classList.add("hidden");
   $("appView").classList.remove("hidden");
-  showView("chats");
+  renderMyAvatar();
+  showView("feed");
+  refreshCounts();
+  startBadgePolling();
 }
 function leaveApp() {
   token = "";
   me = null;
   localStorage.removeItem("adda-token");
   stopPolling();
-  stopConvPolling();
+  stopBadgePolling();
+  closeStoryViewer();
   $("appView").classList.add("hidden");
   $("authView").classList.remove("hidden");
 }

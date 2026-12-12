@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Adda - a small Messenger-style social site backend.
+Adda - a small Facebook/Messenger-style social site backend.
 Flask + SQLite, everything in one file.
 
 Run in Termux:
@@ -162,6 +162,12 @@ def init_db():
             body TEXT NOT NULL,
             created_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS stories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            image_name TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        );
         """
     )
     # Backward-compatible additions for databases created by the old version.
@@ -172,7 +178,9 @@ def init_db():
     _add_column_if_missing(db, "messages", "attachment_type", "TEXT")
     _add_column_if_missing(db, "messages", "delivered_at", "INTEGER")
     _add_column_if_missing(db, "messages", "seen_at", "INTEGER")
+    _add_column_if_missing(db, "users", "avatar_name", "TEXT")
     db.commit()
+    cleanup_stories(db)  # expired stories (row + file) go at startup too
     db.close()
 
 
@@ -185,12 +193,21 @@ def err(message, status=400):
     return jsonify({"ok": False, "error": message}), status
 
 
+def avatar_url_of(row):
+    try:
+        name = row["avatar_name"]
+    except (IndexError, KeyError):
+        name = None
+    return ("/uploads/" + name) if name else None
+
+
 def public_user(row):
     return {
         "id": row["id"],
         "username": row["username"],
         "display_name": row["display_name"],
         "bio": row["bio"],
+        "avatar_url": avatar_url_of(row),
         "created_at": row["created_at"],
     }
 
@@ -365,6 +382,9 @@ def post_dict(db, row, me_id):
             "id": row["author_id"],
             "username": row["author_username"],
             "display_name": row["author_name"],
+            "avatar_url": (
+                "/uploads/" + row["author_avatar"] if row["author_avatar"] else None
+            ),
         },
         "like_count": like_count,
         "liked_by_me": liked,
@@ -374,7 +394,8 @@ def post_dict(db, row, me_id):
 
 POST_SELECT = (
     "SELECT p.id, p.body, p.image_name, p.created_at, p.user_id AS author_id, "
-    "u.username AS author_username, u.display_name AS author_name "
+    "u.username AS author_username, u.display_name AS author_name, "
+    "u.avatar_name AS author_avatar "
     "FROM posts p JOIN users u ON u.id = p.user_id "
 )
 
@@ -522,6 +543,36 @@ def update_me():
     return jsonify({"ok": True, "user": public_user(user)})
 
 
+@app.post("/api/me/avatar")
+@login_required
+def set_avatar():
+    image = (
+        request.files.get("image")
+        or request.files.get("avatar")
+        or request.files.get("file")
+    )
+    if image is None or not image.filename:
+        return err("Choose a picture for your profile photo.")
+    try:
+        stored, _original, _size, _kind = save_upload(image, images_only=True)
+    except ValueError as exc:
+        return err(str(exc))
+    db = get_db()
+    old = g.user["avatar_name"]
+    try:
+        db.execute(
+            "UPDATE users SET avatar_name = ? WHERE id = ?", (stored, g.user["id"])
+        )
+        db.commit()
+    except Exception:
+        remove_upload(stored)
+        raise
+    if old and old != stored:
+        remove_upload(old)  # replaced profile photo file goes away
+    user = db.execute("SELECT * FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+    return jsonify({"ok": True, "user": public_user(user)})
+
+
 # ---------------------------------------------------------------- feed and picture posts
 @app.get("/api/feed")
 @login_required
@@ -614,7 +665,8 @@ def list_comments(post_id):
         return err("Post not found.", 404)
     rows = db.execute(
         "SELECT c.id, c.body, c.created_at, u.id AS author_id, "
-        "u.username AS author_username, u.display_name AS author_name "
+        "u.username AS author_username, u.display_name AS author_name, "
+        "u.avatar_name AS author_avatar "
         "FROM comments c JOIN users u ON u.id = c.user_id "
         "WHERE c.post_id = ? ORDER BY c.created_at ASC, c.id ASC",
         (post_id,),
@@ -628,6 +680,9 @@ def list_comments(post_id):
                 "id": r["author_id"],
                 "username": r["author_username"],
                 "display_name": r["author_name"],
+                "avatar_url": (
+                    "/uploads/" + r["author_avatar"] if r["author_avatar"] else None
+                ),
             },
         }
         for r in rows
@@ -967,6 +1022,119 @@ def send_message(username):
         "SELECT * FROM messages WHERE id = ?", (cur.lastrowid,)
     ).fetchone()
     return jsonify({"ok": True, "message": message_dict(row, me_id)}), 201
+
+
+# ---------------------------------------------------------------- stories
+# Stories live for 24 hours, then the row AND the picture file are deleted
+# so the small server disk never fills up. Cleanup is lazy (no cron):
+# it runs at startup and on every story fetch/create.
+STORY_TTL = 24 * 60 * 60
+
+
+def cleanup_stories(db):
+    cutoff = now() - STORY_TTL
+    rows = db.execute(
+        "SELECT image_name FROM stories WHERE created_at <= ?", (cutoff,)
+    ).fetchall()
+    if not rows:
+        return
+    db.execute("DELETE FROM stories WHERE created_at <= ?", (cutoff,))
+    db.commit()
+    for r in rows:
+        remove_upload(r["image_name"])
+
+
+@app.post("/api/stories")
+@login_required
+def create_story():
+    db = get_db()
+    cleanup_stories(db)
+    image = request.files.get("image") or request.files.get("file")
+    if image is None or not image.filename:
+        return err("Choose a picture for your story.")
+    try:
+        stored, _original, _size, _kind = save_upload(image, images_only=True)
+    except ValueError as exc:
+        return err(str(exc))
+    try:
+        cur = db.execute(
+            "INSERT INTO stories (user_id, image_name, created_at) VALUES (?, ?, ?)",
+            (g.user["id"], stored, now()),
+        )
+        db.commit()
+    except Exception:
+        remove_upload(stored)
+        raise
+    row = db.execute(
+        "SELECT * FROM stories WHERE id = ?", (cur.lastrowid,)
+    ).fetchone()
+    return jsonify(
+        {
+            "ok": True,
+            "story": {
+                "id": row["id"],
+                "image_url": "/uploads/" + row["image_name"],
+                "created_at": row["created_at"],
+            },
+        }
+    ), 201
+
+
+@app.get("/api/stories")
+@login_required
+def list_stories():
+    """Own + friends' unexpired stories, grouped by user (me first)."""
+    db = get_db()
+    cleanup_stories(db)
+    me_id = g.user["id"]
+    cutoff = now() - STORY_TTL
+    rows = db.execute(
+        "SELECT s.id AS story_id, s.image_name, s.created_at AS story_created_at, "
+        "u.id AS uid, u.username, u.display_name, u.bio, "
+        "u.created_at AS user_created_at, u.avatar_name "
+        "FROM stories s JOIN users u ON u.id = s.user_id "
+        "WHERE s.created_at > ? AND (s.user_id = ? OR s.user_id IN ("
+        "  SELECT addressee_id FROM friendships "
+        "  WHERE requester_id = ? AND status = 'accepted' "
+        "  UNION "
+        "  SELECT requester_id FROM friendships "
+        "  WHERE addressee_id = ? AND status = 'accepted'"
+        ")) ORDER BY s.created_at ASC, s.id ASC",
+        (cutoff, me_id, me_id, me_id),
+    ).fetchall()
+    groups = {}
+    order = []
+    for r in rows:
+        uid = r["uid"]
+        if uid not in groups:
+            groups[uid] = {
+                "user": {
+                    "id": uid,
+                    "username": r["username"],
+                    "display_name": r["display_name"],
+                    "bio": r["bio"],
+                    "avatar_url": avatar_url_of(r),
+                    "created_at": r["user_created_at"],
+                },
+                "stories": [],
+            }
+            order.append(uid)
+        groups[uid]["stories"].append(
+            {
+                "id": r["story_id"],
+                "image_url": "/uploads/" + r["image_name"],
+                "created_at": r["story_created_at"],
+            }
+        )
+    result = [groups[uid] for uid in order]
+    result.sort(
+        key=lambda grp: (
+            grp["user"]["id"] == me_id,
+            grp["stories"][-1]["created_at"],
+        ),
+        reverse=True,
+    )
+    return jsonify({"ok": True, "groups": result})
 
 
 # ---------------------------------------------------------------- errors
