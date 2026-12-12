@@ -807,7 +807,8 @@ def method_not_allowed(_e):
     return err("এই পদ্ধতিতে হবে না।", 405)
 
 
+init_db()  # WSGI (PythonAnywhere) import-এর সময়ও টেবিল তৈরি হবে
+
 if __name__ == "__main__":
-    init_db()
     print("আড্ডা সার্ভার চলছে: http://127.0.0.1:%d" % PORT)
     app.run(host="0.0.0.0", port=PORT, threaded=True)
