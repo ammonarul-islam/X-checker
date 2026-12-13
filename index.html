@@ -791,6 +791,27 @@
     return "—";
   }
 
+
+  // ---- PIN gate ----
+  // When the backend has a PIN set, only people given the PIN can check.
+  // The PIN is asked once and kept in this browser only; it is sent as a
+  // query parameter so requests stay "simple" (no CORS preflight).
+  var pinRequired = false;
+  function storedPin(){
+    try { return localStorage.getItem("x-checker-pin") || ""; } catch(e){ return ""; }
+  }
+  function askPin(){
+    var pin = window.prompt("Enter PIN to use X Checker:");
+    if(pin === null) return "";
+    pin = pin.trim();
+    try { localStorage.setItem("x-checker-pin", pin); } catch(e){}
+    return pin;
+  }
+  function ensurePin(){
+    if(!pinRequired) return "";
+    return storedPin() || askPin();
+  }
+
   function fetchWithTimeout(url, ms){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
@@ -833,7 +854,11 @@
           if(!res) throw new Error("empty response");
           backendBase = base;
           setBackendStatus("ok");
-          return true;
+          return res.json().then(function(data){
+            pinRequired = !!(data && data.pin_required);
+            if(pinRequired) ensurePin();
+            return true;
+          }).catch(function(){ return true; });
         });
       });
     });
@@ -845,9 +870,17 @@
   // ---- Backend check ----
   // Returns {status, joined, joined_display} — the backend sends the
   // account's creation date when X provides it (see parseJoinedDate).
-  function backendCheckAt(base, username){
-    var url = base + "/check?username=" + encodeURIComponent(username);
+  function backendCheckAt(base, username, retried){
+    var pin = ensurePin();
+    var url = base + "/check?username=" + encodeURIComponent(username) +
+              (pin ? "&pin=" + encodeURIComponent(pin) : "");
     return fetchWithTimeout(url, 15000).then(function(res){
+      if(res.status === 401){
+        pinRequired = true;
+        try { localStorage.removeItem("x-checker-pin"); } catch(e){}
+        if(!retried && askPin()) return backendCheckAt(base, username, true);
+        return { status: "ERROR", joined: null, joined_display: null };
+      }
       return res.text().then(function(text){
         try {
           var data = JSON.parse(text);

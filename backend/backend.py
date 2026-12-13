@@ -10,6 +10,8 @@
 # carry CORS headers, so the browser blocked the real GET and the
 # frontend showed ERROR for every username. This version answers
 # OPTIONS itself with full CORS headers, so the GET always goes through.
+import os
+import hmac
 import time
 import random
 import re
@@ -42,6 +44,44 @@ def handle_preflight():
     if request.method == "OPTIONS":
         return _cors_response(jsonify({})), 204
 
+
+
+# ---------- PIN gate ----------
+# Optional shared PIN so only people the owner gives the PIN to can run
+# checks through this backend (important when it is exposed through a
+# public tunnel). Set it WITHOUT putting it in this file or in git:
+#   - create pin.txt next to backend.py containing only the PIN, or
+#   - run with the environment variable: XCHECK_PIN=1234 python backend.py
+# If no PIN is set, the backend stays open (old behaviour).
+def _load_pin():
+    pin = (os.environ.get("XCHECK_PIN") or "").strip()
+    if pin:
+        return pin
+    for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "pin.txt"),
+                 os.path.join(os.getcwd(), "pin.txt")):
+        try:
+            with open(cand, "r", encoding="utf-8") as f:
+                pin = f.read().strip()
+            if pin:
+                return pin
+        except OSError:
+            pass
+    return ""
+
+
+@app.before_request
+def pin_gate():
+    if request.method == "OPTIONS":
+        return None
+    if request.path not in ("/check", "/check-batch"):
+        return None
+    pin = _load_pin()
+    if not pin:
+        return None
+    given = (request.args.get("pin") or request.headers.get("X-Check-Pin") or "").strip()
+    if not hmac.compare_digest(given, pin):
+        return _cors_response(jsonify({"error": "pin required"})), 401
+    return None
 
 @app.after_request
 def add_cors(resp):
@@ -287,7 +327,7 @@ def check_one(username):
 # ---------- API routes (ei gulo ke frontend call kore) ----------
 @app.route("/", methods=["GET", "OPTIONS"])
 def home():
-    return jsonify({"ok": True, "service": "X Checker Backend", "endpoints": ["/check?username=<name>", "/check-batch (POST)"]})
+    return jsonify({"ok": True, "service": "X Checker Backend", "pin_required": bool(_load_pin()), "endpoints": ["/check?username=<name>", "/check-batch (POST)"]})
 
 @app.route("/check", methods=["GET", "OPTIONS"])
 def check_single():
@@ -314,4 +354,5 @@ def check_batch():
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
     # threaded=True: ekadhik check ek sathe asleo block hobe na
+    print("PIN gate:", "ON" if _load_pin() else "OFF (open to anyone)")
     app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)

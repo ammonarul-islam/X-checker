@@ -65,7 +65,8 @@
   .pill-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
   .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--text)}
   .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2)}
-  .theme-row{display:flex;justify-content:center;margin-top:14px}
+  .theme-row{display:flex;justify-content:center;align-items:center;margin-top:14px;position:relative}
+  .theme-row .backend-status{position:absolute;left:0;top:50%;transform:translateY(-50%)}
   .theme-toggle{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:800;color:var(--text);padding:8px 16px;min-height:44px;border-radius:999px;cursor:pointer;background:var(--surface);border:1px solid var(--border)}
   .theme-toggle svg{width:18px;height:18px;flex:0 0 auto;display:block}
   .theme-toggle .icon-sun{display:none}
@@ -231,6 +232,7 @@
     <h1>X Checker</h1>
     <div class="pill-row"><span class="pill"><span class="dot"></span>Bulk check</span><span class="pill">Excel in &middot; Excel out</span><span class="pill">Full row details kept</span></div>
     <div class="theme-row">
+      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Offline</span></span>
       <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -285,7 +287,7 @@
     </div>
 
     <div class="backend-row" style="margin-top:16px">
-      <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Backend: checking&hellip;</span></span>
+      
       <button class="link-btn hidden-ctl" id="backendRecheck" type="button">Recheck</button>
     </div>
     <p class="hint small hidden-ctl" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python backend.py</span> — keep that Termux window open. This page finds the backend by itself — on the phone on port 5000 or port 1000, or from anywhere through the public tunnel link. Friends opening this page can check directly without running anything themselves — the checks still go through the host phone&rsquo;s backend, so it needs to stay running.</p>
@@ -387,7 +389,7 @@
     "http://localhost:5000",
     "http://127.0.0.1:1000",
     "http://localhost:1000",
-    "https://vol-hearings-shake-displaying.trycloudflare.com"
+    "https://event-sri-rev-functionality.trycloudflare.com"
   ];
   var backendBase = null; // the base that answered most recently
   var backendState = "checking"; // checking | ok | bad | browser
@@ -789,6 +791,27 @@
     return "—";
   }
 
+
+  // ---- PIN gate ----
+  // When the backend has a PIN set, only people given the PIN can check.
+  // The PIN is asked once and kept in this browser only; it is sent as a
+  // query parameter so requests stay "simple" (no CORS preflight).
+  var pinRequired = false;
+  function storedPin(){
+    try { return localStorage.getItem("x-checker-pin") || ""; } catch(e){ return ""; }
+  }
+  function askPin(){
+    var pin = window.prompt("Enter PIN to use X Checker:");
+    if(pin === null) return "";
+    pin = pin.trim();
+    try { localStorage.setItem("x-checker-pin", pin); } catch(e){}
+    return pin;
+  }
+  function ensurePin(){
+    if(!pinRequired) return "";
+    return storedPin() || askPin();
+  }
+
   function fetchWithTimeout(url, ms){
     var ctrl = new AbortController();
     var t = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
@@ -807,25 +830,14 @@
     var pill = $("backendStatus"), txt = $("backendStatusText");
     if(!pill || !txt) return;
     pill.classList.remove("ok"); pill.classList.remove("bad");
-    if(state === "ok"){
+    if(state === "ok" || state === "browser"){
       pill.classList.add("ok");
-      var via = "";
-      if(backendBase){
-        if(backendBase.indexOf("https://") === 0){
-          via = " (public tunnel: " + backendBase.replace("https://", "") + ")";
-        } else {
-          var port = backendBase.split(":").pop();
-          via = port ? " (port " + port + ")" : "";
-        }
-      }
-      txt.textContent = "Backend: Connected" + via + " — ready to check.";
+      txt.textContent = "Online";
     } else if(state === "bad"){
       pill.classList.add("bad");
-      txt.textContent = "Backend: Not reachable — on the host phone, open Termux, run python backend.py and keep the tunnel running, then tap Recheck.";
-    } else if(state === "browser"){
-      txt.textContent = "Direct from browser — no backend needed.";
+      txt.textContent = "Offline";
     } else {
-      txt.textContent = "Backend: checking…";
+      txt.textContent = "Offline";
     }
   }
   function probeBackend(){
@@ -842,7 +854,11 @@
           if(!res) throw new Error("empty response");
           backendBase = base;
           setBackendStatus("ok");
-          return true;
+          return res.json().then(function(data){
+            pinRequired = !!(data && data.pin_required);
+            if(pinRequired) ensurePin();
+            return true;
+          }).catch(function(){ return true; });
         });
       });
     });
@@ -854,9 +870,17 @@
   // ---- Backend check ----
   // Returns {status, joined, joined_display} — the backend sends the
   // account's creation date when X provides it (see parseJoinedDate).
-  function backendCheckAt(base, username){
-    var url = base + "/check?username=" + encodeURIComponent(username);
+  function backendCheckAt(base, username, retried){
+    var pin = ensurePin();
+    var url = base + "/check?username=" + encodeURIComponent(username) +
+              (pin ? "&pin=" + encodeURIComponent(pin) : "");
     return fetchWithTimeout(url, 15000).then(function(res){
+      if(res.status === 401){
+        pinRequired = true;
+        try { localStorage.removeItem("x-checker-pin"); } catch(e){}
+        if(!retried && askPin()) return backendCheckAt(base, username, true);
+        return { status: "ERROR", joined: null, joined_display: null };
+      }
       return res.text().then(function(text){
         try {
           var data = JSON.parse(text);
