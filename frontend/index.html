@@ -362,7 +362,7 @@
     <div class="actions">
       <button class="btn btn-quiet" id="clearResultsBtn" type="button" disabled>Clear results</button>
     </div>
-    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The <strong>All results</strong> Excel has the same layout plus one Status column and holds every checked username, whatever its status — LIVE, SUSPENDED, NOT FOUND, UNKNOWN or ERROR. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
+    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only LIVE accounts created today or yesterday, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The <strong>All results</strong> Excel has the same layout plus one Status column and holds every checked username, whatever its status — LIVE, SUSPENDED, NOT FOUND, UNKNOWN or ERROR. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
     <p class="hint small" id="copyMsg"></p>
   </section>
 
@@ -791,6 +791,38 @@
     return "—";
   }
 
+
+
+  // LIVE Excel rule (owner's spec): only accounts created today or
+  // yesterday go into the LIVE download; older accounts, and accounts
+  // whose creation date is unknown or month/year only, stay out.
+  function createdDateOf(r){
+    if(r && r.joined){
+      var p = String(r.joined).split("-");
+      if(p.length === 3){
+        var y = parseInt(p[0], 10), m = parseInt(p[1], 10), d = parseInt(p[2], 10);
+        if(y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= 31) return { y: y, m: m, d: d };
+      }
+    }
+    if(r && r.joined_display){
+      var m3 = /(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/.exec(String(r.joined_display).trim());
+      if(m3){
+        var mon = MONTH_NUM[m3[2].toLowerCase().slice(0, 3)];
+        if(mon !== undefined) return { y: parseInt(m3[3], 10), m: mon + 1, d: parseInt(m3[1], 10) };
+      }
+    }
+    return null;
+  }
+  function createdTodayOrYesterday(r){
+    var c = createdDateOf(r);
+    if(!c) return false;
+    var now = new Date();
+    for(var back = 0; back <= 1; back++){
+      var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+      if(c.y === t.getFullYear() && c.m === t.getMonth() + 1 && c.d === t.getDate()) return true;
+    }
+    return false;
+  }
 
   // ---- PIN gate ----
   // When the backend has a PIN set, only people given the PIN can check.
@@ -1355,16 +1387,17 @@
     // results exports drop the "No." column and have no header row
     // there too: LIVE rows are just [username, Created]; All results
     // rows are [username, Status, Created].
-    var statusByKey = {}, createdByKey = {};
+    var statusByKey = {}, createdByKey = {}, freshByKey = {};
     sortedResults().forEach(function(r){
       statusByKey[r.username.toLowerCase()] = r.status;
       createdByKey[r.username.toLowerCase()] = formatCreated(r);
+      freshByKey[r.username.toLowerCase()] = createdTodayOrYesterday(r);
     });
     // Excel rule: the LIVE file holds LIVE rows only; the All results
     // file holds every checked row, whatever its status. File rows that
     // were never checked (no status) stay out of both.
-    function wanted(status){
-      if(kind === "live") return status === "LIVE";
+    function wanted(status, key){
+      if(kind === "live") return status === "LIVE" && !!freshByKey[key];
       if(kind === "all") return !!status;
       return false;
     }
@@ -1375,7 +1408,7 @@
       importedRowsAll.forEach(function(entry){
         inFile[entry.key] = 1;
         var status = statusByKey[entry.key];
-        if(!wanted(status)) return; // not checked, or filtered out of this export
+        if(!wanted(status, entry.key)) return; // not checked, or filtered out of this export
         var row = [];
         for(var i = 0; i < width; i++) row.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
         if(kind === "all"){ row.push(status); row.push(createdByKey[entry.key] || "—"); }
@@ -1384,7 +1417,7 @@
       });
       // Usernames typed by hand (not in the file) keep their seq order, after the file rows.
       sortedResults().forEach(function(r){
-        if(inFile[r.username.toLowerCase()] || !wanted(r.status)) return;
+        if(inFile[r.username.toLowerCase()] || !wanted(r.status, r.username.toLowerCase())) return;
         var row = [];
         for(var j = 0; j < width; j++) row.push("");
         row[importedUserCol] = r.username;
@@ -1396,7 +1429,7 @@
       // No header row in the LIVE and All results exports — their
       // first row is data.
       sortedResults().forEach(function(r){
-        if(!wanted(r.status)) return;
+        if(!wanted(r.status, r.username.toLowerCase())) return;
         var rr = kind === "all" ? [r.username, r.status, formatCreated(r)] : [r.username, formatCreated(r)]; aoa.push(rr);
       });
     }
@@ -1483,7 +1516,7 @@
   $("liveExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("live");
     downloadAoa(aoa, "x_live_results", "LIVE",
-      "There are no LIVE usernames to export.",
+      "No LIVE accounts created today or yesterday to export.",
       function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
   $("allExcelBtn").addEventListener("click", function(){
