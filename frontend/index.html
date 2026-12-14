@@ -536,10 +536,13 @@
     importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = fileName || "";
     var start = 0;
     if(allRows.length && isHeaderRow(allRows[0])){
+      // Owner's rule: nothing is skipped — even a header row is
+      // checked like any other row. The header only tells us which
+      // column holds the usernames.
       importedHeaders = allRows[0].slice();
       var uc = usernameColInHeader(allRows[0]);
       if(uc > -1) importedUserCol = uc;
-      start = 1;
+      start = 0;
     }
     var names = [], seen = {}, emptySkipped = 0, dupRows = 0;
     for(var i = start; i < allRows.length; i++){
