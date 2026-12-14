@@ -350,6 +350,7 @@
     <div class="actions">
       <button class="btn btn-primary" id="liveExcelBtn" type="button" disabled>Download LIVE Excel (.xlsx)</button>
       <button class="btn btn-quiet" id="allExcelBtn" type="button" disabled>Download Excel — All results (.xlsx)</button>
+      <button class="btn btn-quiet" id="freshExcelBtn" type="button" disabled>Download LIVE Excel — Today &amp; Yesterday (.xlsx)</button>
     </div>
     <div class="actions">
       <button class="btn btn-retry" id="retryBtn" type="button" disabled>Retry UNKNOWN &amp; ERROR (0)</button>
@@ -1032,6 +1033,7 @@
     $("clearResultsBtn").disabled = !has;
     $("copyLiveBtn").disabled = counts.LIVE === 0;
     $("liveExcelBtn").disabled = counts.LIVE === 0;
+    $("freshExcelBtn").disabled = counts.LIVE === 0;
     var retryCount = counts.UNKNOWN + counts.ERROR;
     var retryBtn = $("retryBtn");
     if(retryBtn){
@@ -1398,6 +1400,7 @@
     // were never checked (no status) stay out of both.
     function wanted(status, key){
       if(kind === "live") return status === "LIVE";
+      if(kind === "livefresh") return status === "LIVE" && !!freshByKey[key];
       if(kind === "all") return !!status;
       return false;
     }
@@ -1518,6 +1521,12 @@
     downloadAoa(aoa, "x_live_results", "LIVE",
       "There are no LIVE usernames to export.",
       function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
+  });
+  $("freshExcelBtn").addEventListener("click", function(){
+    var aoa = buildExportAoa("livefresh");
+    downloadAoa(aoa, "x_live_today_yesterday", "LIVE",
+      "No LIVE accounts created today or yesterday to export.",
+      function(name){ return aoa.length + " LIVE rows (created today or yesterday) saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
   $("allExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("all");
