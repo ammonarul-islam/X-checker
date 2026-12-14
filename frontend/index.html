@@ -1075,6 +1075,13 @@
     return { LIVE:"LIVE", SUSPENDED:"SUSPENDED", NOT_FOUND:"NOT FOUND", UNKNOWN:"UNKNOWN", ERROR:"ERROR" }[s] || s;
   }
 
+  // Auto-scroll: while checking, the list follows the newest results.
+  // Scrolling up pauses it; scrolling back to the bottom resumes it.
+  var autoScroll = true;
+  listEl.addEventListener("scroll", function(){
+    autoScroll = (listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight) < 60;
+  });
+
   function renderList(){
     if(!results.length){
       listEl.innerHTML = '<div class="empty"><strong>No results yet</strong>Enter usernames above and press Start Check — results will appear here one by one, each with its number.</div>';
@@ -1119,6 +1126,9 @@
       div.appendChild(link);
       listEl.appendChild(div);
     });
+    if(running && autoScroll){
+      listEl.scrollTo({ top: listEl.scrollHeight, behavior: "smooth" });
+    }
   }
 
   document.querySelectorAll(".tab").forEach(function(tab){
