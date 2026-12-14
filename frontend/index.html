@@ -1206,7 +1206,7 @@
     $("timeMeta").textContent = "";
 
     var done = 0, backendFailed = 0;
-    var CONCURRENCY = 5;
+    var CONCURRENCY = 12;
     var nextIndex = 0;
 
     function finishCheck(){
@@ -1280,7 +1280,7 @@
     $("progressText").textContent = "0 / " + total;
     $("progressPct").textContent = "0%";
 
-    var RETRY_CONCURRENCY = 5;
+    var RETRY_CONCURRENCY = 12;
     var retryNextPos = 0;
     function finishRetry(){
       setRunning(false);

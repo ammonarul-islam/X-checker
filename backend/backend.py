@@ -22,6 +22,13 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
+# One shared session: connections to X are reused instead of reopened
+# for every username, which makes bulk checking much faster.
+SESSION = requests.Session()
+_adapter = requests.adapters.HTTPAdapter(pool_connections=20, pool_maxsize=20)
+SESSION.mount("https://", _adapter)
+SESSION.mount("http://", _adapter)
+
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "*",
@@ -252,7 +259,7 @@ def check_via_syndication(username):
     "joined_partial"} or None. The date never affects the status."""
     try:
         url = f"{SYNDICATION_URL.format(username=username)}?t={int(time.time())}"
-        r = requests.get(url, headers=HEADERS, timeout=15)
+        r = SESSION.get(url, headers=HEADERS, timeout=10)
         if r.status_code == 429:
             return "BLOCKED", None
         if r.status_code == 200:
@@ -289,7 +296,7 @@ def check_via_html(username):
     its rendered "Joined <Month> <Year>" text (partial)."""
     try:
         url = f"https://x.com/{username}"
-        r = requests.get(url, headers=HEADERS, timeout=15, allow_redirects=True)
+        r = SESSION.get(url, headers=HEADERS, timeout=10, allow_redirects=True)
         raw = r.text or ""
         page = raw.lower()
         joined = _joined_from_page_text(raw, username)
