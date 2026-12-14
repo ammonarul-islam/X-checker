@@ -65,8 +65,7 @@
   .pill-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
   .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--text)}
   .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2)}
-  .theme-row{display:flex;justify-content:center;align-items:center;margin-top:14px;position:relative}
-  .theme-row .backend-status{position:absolute;left:0;top:50%;transform:translateY(-50%)}
+  .theme-row{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px}
   .theme-toggle{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:800;color:var(--text);padding:8px 16px;min-height:44px;border-radius:999px;cursor:pointer;background:var(--surface);border:1px solid var(--border)}
   .theme-toggle svg{width:18px;height:18px;flex:0 0 auto;display:block}
   .theme-toggle .icon-sun{display:none}
@@ -228,9 +227,6 @@
 <main class="wrap">
 
 <header>
-    <div class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></div>
-    <h1>X Checker</h1>
-    <div class="pill-row"><span class="pill"><span class="dot"></span>Bulk check</span><span class="pill">Excel in &middot; Excel out</span><span class="pill">Full row details kept</span></div>
     <div class="theme-row">
       <span class="backend-status" id="backendStatus"><span class="sdot"></span><span id="backendStatusText">Offline</span></span>
       <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">
@@ -239,6 +235,9 @@
         <span id="themeToggleLabel">Dark mode</span>
       </button>
     </div>
+    <div class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></div>
+    <h1>X Checker</h1>
+    <div class="pill-row"><span class="pill"><span class="dot"></span>Bulk check</span><span class="pill">Excel in &middot; Excel out</span><span class="pill">Full row details kept</span></div>
   </header>
 
   <!-- Input -->
