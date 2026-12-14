@@ -362,7 +362,7 @@
     <div class="actions">
       <button class="btn btn-quiet" id="clearResultsBtn" type="button" disabled>Clear results</button>
     </div>
-    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only LIVE accounts created today or yesterday, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The <strong>All results</strong> Excel has the same layout plus one Status column and holds every checked username, whatever its status — LIVE, SUSPENDED, NOT FOUND, UNKNOWN or ERROR. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
+    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The <strong>All results</strong> Excel has the same layout plus one Status column and holds every checked username, whatever its status — LIVE, SUSPENDED, NOT FOUND, UNKNOWN or ERROR. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
     <p class="hint small" id="copyMsg"></p>
   </section>
 
@@ -1397,7 +1397,7 @@
     // file holds every checked row, whatever its status. File rows that
     // were never checked (no status) stay out of both.
     function wanted(status, key){
-      if(kind === "live") return status === "LIVE" && !!freshByKey[key];
+      if(kind === "live") return status === "LIVE";
       if(kind === "all") return !!status;
       return false;
     }
@@ -1516,7 +1516,7 @@
   $("liveExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("live");
     downloadAoa(aoa, "x_live_results", "LIVE",
-      "No LIVE accounts created today or yesterday to export.",
+      "There are no LIVE usernames to export.",
       function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
   $("allExcelBtn").addEventListener("click", function(){
