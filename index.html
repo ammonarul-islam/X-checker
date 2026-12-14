@@ -103,6 +103,8 @@
   /* flat buttons */
   .btn,.tab,.theme-toggle,.link-btn{transition:transform .08s ease,opacity .08s ease,filter .08s ease}
   .btn:active:not(:disabled),.tab:active,.theme-toggle:active,.link-btn:active,.btn.pressed,.tab.pressed,.theme-toggle.pressed{transform:scale(.94);opacity:.65;filter:brightness(1.4)}
+  @keyframes btnFlash{0%{background:var(--accent-2);color:#fff}100%{}}
+  .btn.pressed,.tab.pressed,.theme-toggle.pressed{animation:btnFlash .35s ease}
   .btn{border:1px solid var(--border);border-radius:8px;padding:11px 20px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;color:var(--text);background:var(--surface-2)}
   .btn-primary{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
   .btn-quiet{background:var(--surface-2)}
