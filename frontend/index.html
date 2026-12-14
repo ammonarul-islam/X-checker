@@ -244,13 +244,11 @@
   <!-- Input -->
   <section class="glass" aria-labelledby="inHead">
     <h2 id="inHead"><span class="step-num">1</span>Add usernames</h2>
-    <p class="hint">Upload an Excel file, or write usernames below. A leading <span class="mono">@</span> is fine — it will be removed automatically. Duplicates are checked only once. When X provides it, the date each account was created appears only in the LIVE Excel download, as its last column, in numbers only (day/month/year, e.g. 1/5/2026).</p>
 
     <div class="upload-box" id="dropZone">
       <label for="excelFile">Upload Excel file (.xlsx, .xls or .csv)</label>
       <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
       <p class="drop-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>You can also drag &amp; drop the file anywhere on this box.</p>
-      <p class="hint small">Only the usernames (in <strong>column A</strong>, or in the column headed &ldquo;Username&rdquo;) will be checked. Every other column in each row &mdash; <strong>B, C, D and beyond</strong> &mdash; will <strong>not</strong> be checked; all of it is kept as that username&rsquo;s details and comes back in the downloaded file, exactly as in your file. After the check, you can download a new Excel file with <strong>only the LIVE rows</strong>, including all of their original details.</p>
       <div class="file-info" id="fileInfo">
         <strong id="fileName"></strong>
         <div class="meta" id="fileMeta"></div>
@@ -270,7 +268,6 @@
         <button class="link-btn" id="clearInput" type="button">Clear</button>
       </span>
     </div>
-    <p class="hint small hidden-ctl">Tip: press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> anywhere on this page to start the check.</p>
 
     <div class="row hidden-ctl">
       <div>
@@ -290,7 +287,6 @@
       
       <button class="link-btn hidden-ctl" id="backendRecheck" type="button">Recheck</button>
     </div>
-    <p class="hint small hidden-ctl" id="backendHint">Live checks use the backend running in Termux on the host phone: <span class="mono">python backend.py</span> — keep that Termux window open. This page finds the backend by itself — on the phone on port 5000 or port 1000, or from anywhere through the public tunnel link. Friends opening this page can check directly without running anything themselves — the checks still go through the host phone&rsquo;s backend, so it needs to stay running.</p>
 
     <div class="actions">
       <button class="btn btn-primary" id="startBtn" type="button">Start Check</button>
@@ -355,7 +351,6 @@
     <div class="actions">
       <button class="btn btn-retry" id="retryBtn" type="button" disabled>Retry UNKNOWN &amp; ERROR (0)</button>
     </div>
-    <p class="hint small">Retrying is safe: a re-checked username is updated <strong>in its exact same place</strong> — it keeps its original number on this page, and in the Excel downloads it stays in its <strong>original row from your file</strong>. Nothing is moved to the end and nothing is renumbered.</p>
     <div class="actions">
       <button class="btn btn-quiet" id="downloadBtn" type="button" disabled>Download x_check_results.txt</button>
       <button class="btn btn-quiet" id="copyLiveBtn" type="button" disabled>Copy LIVE only</button>
@@ -363,7 +358,6 @@
     <div class="actions">
       <button class="btn btn-quiet" id="clearResultsBtn" type="button" disabled>Clear results</button>
     </div>
-    <p class="hint small" id="liveExcelHint">The LIVE Excel contains only the LIVE usernames, with no header row — the details start in row 1, with no Status column, no row-number column and no Profile URL, just the details and the creation date as its last column. The <strong>All results</strong> Excel has the same layout plus one Status column and holds every checked username, whatever its status — LIVE, SUSPENDED, NOT FOUND, UNKNOWN or ERROR. If you uploaded a file, each username in an Excel download comes with all the details from its original row — every column, exactly as in your file; the .txt download carries the same full row details too. If a download does not seem to start, check your browser&rsquo;s Downloads list or the Downloads folder on your phone — the file is saved there.</p>
     <p class="hint small" id="copyMsg"></p>
   </section>
 
@@ -1206,7 +1200,7 @@
     $("timeMeta").textContent = "";
 
     var done = 0, backendFailed = 0;
-    var CONCURRENCY = 12;
+    var CONCURRENCY = 20;
     var nextIndex = 0;
 
     function finishCheck(){
@@ -1280,7 +1274,7 @@
     $("progressText").textContent = "0 / " + total;
     $("progressPct").textContent = "0%";
 
-    var RETRY_CONCURRENCY = 12;
+    var RETRY_CONCURRENCY = 20;
     var retryNextPos = 0;
     function finishRetry(){
       setRunning(false);
