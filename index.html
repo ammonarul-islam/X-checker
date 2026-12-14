@@ -492,7 +492,16 @@
   function isHeaderRow(row){
     if(!row || !row.length) return false;
     var a = headerWord(row[0]);
-    if(USERNAME_HEADERS.concat(["user","name"]).indexOf(a) > -1) return true;
+    // Row 1 is data unless it really looks like a header: a Username
+    // header word in column A counts only when another cell is also a
+    // header word (Password, Email, …). A lone first-row username is
+    // always checked, never skipped.
+    if(USERNAME_HEADERS.indexOf(a) > -1){
+      for(var c0 = 1; c0 < row.length; c0++){
+        if(DETAIL_HEADERS.indexOf(headerWord(row[c0])) > -1) return true;
+      }
+      return false;
+    }
     // The Username header is in another column (e.g. A = serial number,
     // B = Username, C = Password…): it is a header row when another cell
     // also looks like a header, or column A is empty / just a row number.
