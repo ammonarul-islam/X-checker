@@ -101,6 +101,8 @@
   .row .narrow{flex:0 0 170px;min-width:150px}
 
   /* flat buttons */
+  .btn,.tab,.theme-toggle,.link-btn{transition:transform .08s ease,opacity .08s ease,filter .08s ease}
+  .btn:active:not(:disabled),.tab:active,.theme-toggle:active,.link-btn:active{transform:scale(.96);opacity:.75;filter:brightness(1.25)}
   .btn{border:1px solid var(--border);border-radius:8px;padding:11px 20px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;color:var(--text);background:var(--surface-2)}
   .btn-primary{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
   .btn-quiet{background:var(--surface-2)}
@@ -160,8 +162,8 @@
     .tab{font-size:10.5px;letter-spacing:-.02em;padding:7px 1px;min-height:36px}
   }
   .tab.active{background:var(--ink);color:var(--ink-text);border-color:var(--ink);font-weight:800}
-  .list{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
-  .item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border)}
+  .list{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:5px;padding:2px}
+  .item{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:6px 10px;font-size:14px;border-radius:8px;background:var(--surface);border:1px solid var(--border)}
   .item .num{font-size:13px;font-weight:800;color:var(--faint);min-width:26px;height:26px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;flex:0 0 auto;padding:0 4px}
   .item .who{flex:1 1 150px;min-width:0}
   .item .uname{font-weight:700;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:14px}
