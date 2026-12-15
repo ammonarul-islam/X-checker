@@ -459,6 +459,7 @@
   var importedHeaders = null; // array or null
   var importedRowByUser = {}; // lowercase username -> first original row (array), for the on-page details line
   var importedRowsAll = []; // every original row in file order: {key, row} — duplicates kept, nothing dropped
+  var importedRowNosByUser = {}; // lowercase username -> [file row numbers]; built once so each result row is O(1), not a full file scan
   var importedColCount = 0;
   var importedUserCol = 0; // index of the username column in the uploaded file
   var importedFileName = "";
@@ -544,7 +545,7 @@
     return names;
   }
   function applyImportedRows(allRows, fileName){
-    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = fileName || "";
+    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedRowNosByUser = {}; importedColCount = 0; importedUserCol = 0; importedFileName = fileName || "";
     var start = 0;
     if(allRows.length && isHeaderRow(allRows[0])){
       // Owner's rule: nothing is skipped — even a header row is
@@ -565,6 +566,7 @@
       // rowNo = the exact row number in the uploaded file (header counts as row 1,
       // so the first data row is row 2). It never changes, even after a retry.
       importedRowsAll.push({ key: key, row: row.slice(), rowNo: i + 1 }); // every row kept, duplicates included
+      (importedRowNosByUser[key] || (importedRowNosByUser[key] = [])).push(i + 1);
       if(seen[key]){ dupRows++; continue; } // checked once, but all of its rows stay for the download
       seen[key] = 1;
       importedRowByUser[key] = row.slice();
@@ -590,7 +592,7 @@
       (importedColCount <= 1 ? " Note: only one column was found in this file, so there are no B/C/D details to include — if your file has details in other columns, make sure they are on the same sheet as the usernames." : ""));
   }
   function clearImported(clearList){
-    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedColCount = 0; importedUserCol = 0; importedFileName = "";
+    importedHeaders = null; importedRowByUser = {}; importedRowsAll = []; importedRowNosByUser = {}; importedColCount = 0; importedUserCol = 0; importedFileName = "";
     var fi = $("excelFile"); if(fi) fi.value = "";
     $("fileInfo").classList.remove("show");
     $("fileName").textContent = ""; $("fileMeta").textContent = ""; $("fileCols").textContent = "";
@@ -1029,9 +1031,9 @@
     return results.slice().sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
   }
   function rowNosForUser(username){
-    var key = username.toLowerCase(), out = [];
-    importedRowsAll.forEach(function(entry){ if(entry.key === key) out.push(entry.rowNo); });
-    return out;
+    // O(1) lookup from the map built at file load. Scanning every file row
+    // for every result made a 10,000-row check do ~100M comparisons.
+    return importedRowNosByUser[username.toLowerCase()] || [];
   }
 
   function renderStats(){
@@ -1125,8 +1127,8 @@
   function appendResultRow(r, idx){
     if(filter !== "ALL" && r.status !== filter) return;
     if(searchQuery && r.username.toLowerCase().indexOf(searchQuery) === -1) return;
-    var empty = listEl.querySelector(".empty");
-    if(empty) listEl.innerHTML = "";
+    var first = listEl.firstElementChild;
+    if(first && first.classList.contains("empty")) listEl.innerHTML = "";
     var div = buildRow(r, r.seq || idx + 1, idx);
     var kids = listEl.children, placed = false;
     for(var k = kids.length - 1; k >= 0; k--){
@@ -1135,8 +1137,14 @@
       }
     }
     if(!placed) listEl.insertBefore(div, listEl.firstChild);
-    if(running && autoScroll) listEl.scrollTop = listEl.scrollHeight;
+    if(running && autoScroll && !scrollQueued){
+      // Coalesce to one scroll per frame: reading scrollHeight for every
+      // result forces the phone to re-layout the whole growing list.
+      scrollQueued = true;
+      requestAnimationFrame(function(){ scrollQueued = false; if(running && autoScroll) listEl.scrollTop = listEl.scrollHeight; });
+    }
   }
+  var scrollQueued = false;
   var statsTimer = null;
   function scheduleStats(){
     if(statsTimer) return;
