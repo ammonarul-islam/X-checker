@@ -1065,7 +1065,20 @@
 
     $("clearResultsBtn").disabled = !has;
     $("copyLiveBtn").disabled = counts.LIVE === 0;
-    document.querySelectorAll(".age-btn").forEach(function(b){ b.disabled = counts.LIVE === 0; });
+    var ageCounts = {};
+    results.forEach(function(r){
+      if(r.status !== "LIVE") return;
+      var age = createdAgeDays(r);
+      if(age === null || age < 1) return;
+      var bucket = age >= 10 ? 10 : age;
+      ageCounts[bucket] = (ageCounts[bucket] || 0) + 1;
+    });
+    document.querySelectorAll(".age-btn").forEach(function(b){
+      var n = parseInt(b.getAttribute("data-age"), 10);
+      var c = ageCounts[n] || 0;
+      b.disabled = counts.LIVE === 0;
+      b.textContent = "Download " + n + (n === 1 ? " day" : " days") + " old LIVE Excel (.xlsx) — " + c + " pcs";
+    });
     var retryCount = counts.UNKNOWN + counts.ERROR;
     var retryBtn = $("retryBtn");
     if(retryBtn){
