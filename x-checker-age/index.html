@@ -1098,6 +1098,50 @@
     autoScroll = (listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight) < 60;
   });
 
+  function buildRow(r, n, idx){
+    var div = document.createElement("div"); div.className = "item"; div.setAttribute("data-seq", n);
+    var num = document.createElement("span"); num.className = "num"; num.textContent = n + ".";
+    var who = document.createElement("div"); who.className = "who";
+    var name = document.createElement("span"); name.className = "uname"; name.textContent = "@" + r.username;
+    who.appendChild(name);
+    var badge = document.createElement("span"); badge.className = "badge b-" + r.status; badge.textContent = badgeLabel(r.status);
+    var link = document.createElement("a"); link.href = "https://x.com/" + encodeURIComponent(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = "View on X \u2197";
+    div.appendChild(num); div.appendChild(who);
+    var rowNos = rowNosForUser(r.username);
+    div.appendChild(badge);
+    if((r.status === "UNKNOWN" || r.status === "ERROR")){
+      var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
+      rb.disabled = running;
+      rb.title = "Re-check this one — it keeps No. " + n + (rowNos.length ? " and file row " + rowNos.join(", ") : "");
+      (function(seq){ rb.addEventListener("click", function(){ for(var j = 0; j < results.length; j++){ if(results[j].seq === seq){ startRetry([j]); return; } } }); })(n);
+      div.appendChild(rb);
+    }
+    div.appendChild(link);
+    return div;
+  }
+  // Fast path while checking: add ONLY the new row (in number order)
+  // instead of rebuilding the whole list for every result — rebuilding
+  // made big files slower and slower as results piled up.
+  function appendResultRow(r, idx){
+    if(filter !== "ALL" && r.status !== filter) return;
+    if(searchQuery && r.username.toLowerCase().indexOf(searchQuery) === -1) return;
+    var empty = listEl.querySelector(".empty");
+    if(empty) listEl.innerHTML = "";
+    var div = buildRow(r, r.seq || idx + 1, idx);
+    var kids = listEl.children, placed = false;
+    for(var k = kids.length - 1; k >= 0; k--){
+      if(parseInt(kids[k].getAttribute("data-seq"), 10) < (r.seq || 0)){
+        listEl.insertBefore(div, kids[k].nextSibling); placed = true; break;
+      }
+    }
+    if(!placed) listEl.insertBefore(div, listEl.firstChild);
+    if(running && autoScroll) listEl.scrollTop = listEl.scrollHeight;
+  }
+  var statsTimer = null;
+  function scheduleStats(){
+    if(statsTimer) return;
+    statsTimer = setTimeout(function(){ statsTimer = null; renderStats(); }, 250);
+  }
   function renderList(){
     if(!results.length){
       listEl.innerHTML = '<div class="empty"><strong>No results yet</strong>Enter usernames above and press Start Check — results will appear here one by one, each with its number.</div>';
@@ -1120,28 +1164,9 @@
       return;
     }
     listEl.innerHTML = "";
-    items.forEach(function(it){
-      var r = it.r;
-      var div = document.createElement("div"); div.className = "item";
-      var num = document.createElement("span"); num.className = "num"; num.textContent = it.n + ".";
-      var who = document.createElement("div"); who.className = "who";
-      var name = document.createElement("span"); name.className = "uname"; name.textContent = "@" + r.username;
-      who.appendChild(name);
-      var badge = document.createElement("span"); badge.className = "badge b-" + r.status; badge.textContent = badgeLabel(r.status);
-      var link = document.createElement("a"); link.href = "https://x.com/" + encodeURIComponent(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = "View on X ↗";
-      div.appendChild(num); div.appendChild(who);
-      var rowNos = rowNosForUser(r.username);
-      div.appendChild(badge);
-      if((r.status === "UNKNOWN" || r.status === "ERROR")){
-        var rb = document.createElement("button"); rb.type = "button"; rb.className = "retry-one"; rb.textContent = "Retry";
-        rb.disabled = running;
-        rb.title = "Re-check this one — it keeps No. " + it.n + (rowNos.length ? " and file row " + rowNos.join(", ") : "");
-        (function(idx){ rb.addEventListener("click", function(){ startRetry([idx]); }); })(it.idx);
-        div.appendChild(rb);
-      }
-      div.appendChild(link);
-      listEl.appendChild(div);
-    });
+    var frag = document.createDocumentFragment();
+    items.forEach(function(it){ frag.appendChild(buildRow(it.r, it.n, it.idx)); });
+    listEl.appendChild(frag);
     if(running && autoScroll){
       listEl.scrollTo({ top: listEl.scrollHeight, behavior: "smooth" });
     }
@@ -1267,8 +1292,10 @@
         // retries and every download. With parallel checks a later username
         // can finish first, so results are kept sorted by seq — a result
         // that finishes early is inserted in its original numbered place.
-        results.push({ username: u, status: status, seq: i + 1, joined: res.joined || null, joined_display: res.joined_display || null });
-        results.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
+        var newResult = { username: u, status: status, seq: i + 1, joined: res.joined || null, joined_display: res.joined_display || null };
+        var ins = results.length;
+        while(ins > 0 && (results[ins - 1].seq || 0) > newResult.seq) ins--;
+        results.splice(ins, 0, newResult);
         counts[status] = (counts[status] || 0) + 1;
         done++;
         var pct = Math.round(done / names.length * 100);
@@ -1278,7 +1305,7 @@
         var elapsed = Date.now() - checkStartedAt;
         var eta = done > 0 ? Math.round(elapsed / done * (names.length - done)) : 0;
         $("timeMeta").textContent = "Elapsed " + fmtTime(elapsed) + (done < names.length ? " · About " + fmtTime(eta) + " left" : "");
-        renderStats(); renderList();
+        scheduleStats(); appendResultRow(newResult, ins);
       }).then(function(){ return checkWorker(); });
     }
 
