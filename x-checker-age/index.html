@@ -350,6 +350,7 @@
     </div>
 
     <div class="actions" style="flex-direction:column">
+      <button class="btn btn-primary age-btn" data-age="30" type="button" disabled>Download 30+ days old LIVE Excel (.xlsx)</button>
       <button class="btn btn-primary age-btn" data-age="10" type="button" disabled>Download 10 days old LIVE Excel (.xlsx)</button>
       <button class="btn btn-quiet age-btn" data-age="9" type="button" disabled>Download 9 days old LIVE Excel (.xlsx)</button>
       <button class="btn btn-quiet age-btn" data-age="8" type="button" disabled>Download 8 days old LIVE Excel (.xlsx)</button>
@@ -1070,14 +1071,14 @@
       if(r.status !== "LIVE") return;
       var age = createdAgeDays(r);
       if(age === null || age < 1) return;
-      var bucket = age >= 10 ? 10 : age;
+      var bucket = age >= 30 ? 30 : (age >= 10 ? 10 : age);
       ageCounts[bucket] = (ageCounts[bucket] || 0) + 1;
     });
     document.querySelectorAll(".age-btn").forEach(function(b){
       var n = parseInt(b.getAttribute("data-age"), 10);
       var c = ageCounts[n] || 0;
       b.disabled = counts.LIVE === 0;
-      b.textContent = "Download " + n + (n === 1 ? " day" : " days") + " old LIVE Excel (.xlsx) — " + c + " pcs";
+      b.textContent = "Download " + (n === 30 ? "30+" : n) + (n === 1 ? " day" : " days") + " old LIVE Excel (.xlsx) — " + c + " pcs";
     });
     var retryCount = counts.UNKNOWN + counts.ERROR;
     var retryBtn = $("retryBtn");
@@ -1496,7 +1497,7 @@
         var want = parseInt(kind.slice(4), 10), age = ageByKey[key];
         if(age === null || age === undefined) return false;
         // 10 days old = 10 days or older; 1-9 = exactly that many days.
-        return want >= 10 ? age >= 10 : age === want;
+        return (want === 10 || want === 30) ? age >= want : age === want;
       }
       return false;
     }
@@ -1617,7 +1618,7 @@
       var n = parseInt(btn.getAttribute("data-age"), 10);
       var aoa = buildExportAoa("age:" + n);
       downloadAoa(aoa, "x_live_" + n + "_days_old", "LIVE",
-        "No LIVE accounts " + (n >= 10 ? "10 days old or older" : "exactly " + n + (n === 1 ? " day" : " days") + " old") + " to export.",
+        "No LIVE accounts " + (n >= 10 ? n + " days old or older" : "exactly " + n + (n === 1 ? " day" : " days") + " old") + " to export.",
         function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
     });
   });
