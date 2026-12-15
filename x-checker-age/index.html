@@ -1497,7 +1497,7 @@
         var want = parseInt(kind.slice(4), 10), age = ageByKey[key];
         if(age === null || age === undefined) return false;
         // 10 days old = 10 days or older; 1-9 = exactly that many days.
-        return (want === 10 || want === 30) ? age >= want : age === want;
+        return want === 30 ? age >= 30 : (want === 10 ? (age >= 10 && age <= 29) : age === want);
       }
       return false;
     }
