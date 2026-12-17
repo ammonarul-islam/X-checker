@@ -1052,6 +1052,8 @@
     $("copyLiveBtn").disabled = counts.LIVE === 0;
     $("liveExcelBtn").disabled = counts.LIVE === 0;
     $("freshExcelBtn").disabled = counts.LIVE === 0;
+    var _now = new Date();
+    $("freshExcelBtn").textContent = "Download LIVE Excel — Today & Yesterday (" + _now.getDate() + "/" + (_now.getMonth() + 1) + "/" + _now.getFullYear() + ") (.xlsx)";
     var retryCount = counts.UNKNOWN + counts.ERROR;
     var retryBtn = $("retryBtn");
     if(retryBtn){
