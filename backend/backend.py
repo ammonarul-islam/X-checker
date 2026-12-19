@@ -216,6 +216,14 @@ def _joined_from_page_text(text, username=""):
     the rendered "Joined <Month> <Year>" text is the month/year fallback."""
     if not text:
         return None
+    # x.com SSR page (Twitterbot UA) embeds createdAtMs:<epoch ms> in the
+    # profile object — exact creation date.
+    m = re.search(r'createdAtMs\s*:\s*(\d+)', text)
+    if m:
+        d = _ms_to_date(m.group(1))
+        if d:
+            iso, display = _format_joined(d)
+            return {"joined": iso, "joined_display": display, "joined_partial": False}
     for m in re.finditer(r'created_at_ms\\?"\s*:\s*(\d+)', text):
         if _screen_name_near(text, m.end(), username):
             d = _ms_to_date(m.group(1))
@@ -296,10 +304,18 @@ def check_via_html(username):
     its rendered "Joined <Month> <Year>" text (partial)."""
     try:
         url = f"https://x.com/{username}"
-        r = SESSION.get(url, headers=HEADERS, timeout=10, allow_redirects=True)
+        # Twitterbot UA gets the server-rendered profile page (og:title,
+        # profileStatus, createdAtMs). A normal browser UA now gets an
+        # empty JS shell with none of those, so every check was UNKNOWN
+        # after X started rate-limiting the Syndication endpoint (2026-12-19).
+        r = SESSION.get(url, headers={"User-Agent": "Twitterbot/1.0",
+                                      "Accept-Language": "en-US,en;q=0.9"},
+                        timeout=10, allow_redirects=True)
         raw = r.text or ""
         page = raw.lower()
         joined = _joined_from_page_text(raw, username)
+        if 'profilestatus:"suspended"' in page.replace(" ", ""):
+            return "SUSPENDED", None
         if any(p in page for p in SUSPENDED_PATTERNS):
             return "SUSPENDED", joined
         if any(p in page for p in NOT_FOUND_PATTERNS):
