@@ -316,6 +316,11 @@ def check_via_html(username):
         joined = _joined_from_page_text(raw, username)
         if 'profilestatus:"suspended"' in page.replace(" ", ""):
             return "SUSPENDED", None
+        # Suspended accounts return 200 with profileStatus:"Unavailable"
+        # and no profile data (verified 2026-12-20 with @ElonJet).
+        # NOT_FOUND returns 404 instead, so Unavailable+200 = SUSPENDED.
+        if r.status_code == 200 and 'profilestatus:"unavailable"' in page.replace(" ", ""):
+            return "SUSPENDED", None
         if any(p in page for p in SUSPENDED_PATTERNS):
             return "SUSPENDED", joined
         if any(p in page for p in NOT_FOUND_PATTERNS):
