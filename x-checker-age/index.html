@@ -356,6 +356,9 @@
     </div>
 
     <div class="actions" style="flex-direction:column">
+      <button class="btn btn-primary" id="liveExcelBtn" type="button" disabled>Download LIVE Excel (.xlsx)</button>
+      <button class="btn btn-quiet" id="allExcelBtn" type="button" disabled>Download Excel — All results (.xlsx)</button>
+      <button class="btn btn-quiet" id="freshExcelBtn" type="button" disabled>Download LIVE Excel — Today &amp; Yesterday (.xlsx)</button>
       <button class="btn btn-primary age-btn" data-age="30" type="button" disabled>Download 30+ days old LIVE Excel (.xlsx)</button>
       <button class="btn btn-primary age-btn" data-age="10" type="button" disabled>Download 10 days old LIVE Excel (.xlsx)</button>
       <button class="btn btn-quiet age-btn" data-age="9" type="button" disabled>Download 9 days old LIVE Excel (.xlsx)</button>
@@ -1069,16 +1072,28 @@
     }
     var has = results.length > 0;
     $("downloadBtn").disabled = !has;
-
+    $("allExcelBtn").disabled = !has;
+    $("liveExcelBtn").disabled = counts.LIVE === 0;
+    $("freshExcelBtn").disabled = counts.LIVE === 0;
+    var _now = new Date();
+    $("freshExcelBtn").textContent = "Download LIVE Excel — Today & Yesterday (" + _now.getDate() + "/" + (_now.getMonth() + 1) + "/" + _now.getFullYear() + ") (.xlsx)";
     $("clearResultsBtn").disabled = !has;
     $("copyLiveBtn").disabled = counts.LIVE === 0;
     var ageCounts = {};
     results.forEach(function(r){
       if(r.status !== "LIVE") return;
-      var age = createdAgeDays(r);
-      if(age === null || age < 1) return;
-      var bucket = age >= 30 ? 30 : (age >= 10 ? 10 : age);
-      ageCounts[bucket] = (ageCounts[bucket] || 0) + 1;
+      // Cache the bucket on the result: renderStats runs while checking,
+      // and re-parsing every Created date each time slows a big check.
+      if(r._ageBucket === undefined){
+        var age = createdAgeDays(r);
+        r._ageBucket = (age === null || age < 1) ? 0 : (age >= 30 ? 30 : (age >= 10 ? 10 : age));
+      }
+      if(!r._ageBucket) return;
+      // Pcs must match the downloaded file: a username repeated in the
+      // uploaded file is checked once but every one of its rows is in
+      // the download, so count rows, not just checked usernames.
+      var rowCount = importedRowsAll.length ? Math.max(1, rowNosForUser(r.username).length) : 1;
+      ageCounts[r._ageBucket] = (ageCounts[r._ageBucket] || 0) + rowCount;
     });
     document.querySelectorAll(".age-btn").forEach(function(b){
       var n = parseInt(b.getAttribute("data-age"), 10);
@@ -1393,6 +1408,7 @@
         results[idx].status = status; // in place — same index, same seq, same file row
         results[idx].joined = res.joined || null;
         results[idx].joined_display = res.joined_display || null;
+        delete results[idx]._ageBucket;
         recomputeCounts();
         done++;
         var pct = Math.round(done / total * 100);
@@ -1619,6 +1635,24 @@
       }
     });
   }
+  $("liveExcelBtn").addEventListener("click", function(){
+    var aoa = buildExportAoa("live");
+    downloadAoa(aoa, "x_live_results", "LIVE",
+      "There are no LIVE usernames to export.",
+      function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
+  });
+  $("freshExcelBtn").addEventListener("click", function(){
+    var aoa = buildExportAoa("livefresh");
+    downloadAoa(aoa, "x_live_today_yesterday", "LIVE",
+      "No LIVE accounts created today or yesterday to export.",
+      function(name){ return aoa.length + " LIVE rows (created today or yesterday) saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
+  });
+  $("allExcelBtn").addEventListener("click", function(){
+    var aoa = buildExportAoa("all");
+    downloadAoa(aoa, "x_all_results", "All results",
+      "There are no checked usernames to export.",
+      function(name){ return aoa.length + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", its status and the creation date as its last column." : ", each with its status and the creation date as its last column."); }, 0);
+  });
   document.querySelectorAll(".age-btn").forEach(function(btn){
     btn.addEventListener("click", function(){
       var n = parseInt(btn.getAttribute("data-age"), 10);
