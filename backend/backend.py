@@ -379,6 +379,47 @@ def check_batch():
     summary = {k: sum(1 for r in results if r["status"] == k) for k in ["LIVE", "SUSPENDED", "NOT_FOUND", "UNKNOWN", "ERROR"]}
     return jsonify({"results": results, "summary": summary, "total": len(results)})
 
+# ---------- Instagram live check ----------
+def check_instagram(username):
+    """Public profile existence check, no login. LIVE / NOT_FOUND / UNKNOWN."""
+    headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
+                             "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+               "x-ig-app-id": "936619743392459"}
+    try:
+        r = SESSION.get("https://www.instagram.com/api/v1/users/web_profile_info/",
+                        params={"username": username}, headers=headers, timeout=15)
+        if r.status_code == 200:
+            user = (r.json().get("data") or {}).get("user")
+            if user:
+                return {"username": username, "status": "LIVE",
+                        "full_name": user.get("full_name") or "",
+                        "followers": ((user.get("edge_followed_by") or {}).get("count"))}
+            return {"username": username, "status": "NOT_FOUND"}
+        if r.status_code == 404:
+            return {"username": username, "status": "NOT_FOUND"}
+    except Exception:
+        pass
+    # Fallback: profile page — a login redirect means Instagram is
+    # rate-limiting this IP, which says nothing about the account.
+    try:
+        r = SESSION.get("https://www.instagram.com/%s/" % username,
+                        headers=headers, timeout=15, allow_redirects=False)
+        if r.status_code == 404:
+            return {"username": username, "status": "NOT_FOUND"}
+        if r.status_code == 200 and ('"username":"%s"' % username.lower()) in r.text.lower():
+            return {"username": username, "status": "LIVE"}
+    except Exception:
+        pass
+    return {"username": username, "status": "UNKNOWN"}
+
+@app.route("/ig-check", methods=["GET", "OPTIONS"])
+def ig_check_single():
+    username = (request.args.get("username") or "").strip().lstrip("@")
+    if not username:
+        return jsonify({"error": "username missing, use /ig-check?username=name"}), 400
+    return jsonify(check_instagram(username))
+
+
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
     # threaded=True: ekadhik check ek sathe asleo block hobe na
