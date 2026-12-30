@@ -1643,13 +1643,13 @@
   }
   $("liveExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("live");
-    downloadAoa(aoa, "X-LIVE-" + todayStamp(), "LIVE",
+    downloadAoa(aoa, "Twitter-LIVE-" + todayStamp(), "LIVE",
       "There are no LIVE usernames to export.",
       function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
   $("freshExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("livefresh");
-    downloadAoa(aoa, "X-LIVE-Today-Yesterday-" + todayStamp(), "LIVE",
+    downloadAoa(aoa, "Twitter-LIVE-Today-Yesterday-" + todayStamp(), "LIVE",
       "No LIVE accounts created today or yesterday to export.",
       function(name){ return aoa.length + " LIVE rows (created today or yesterday) saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
@@ -1663,7 +1663,7 @@
     btn.addEventListener("click", function(){
       var n = parseInt(btn.getAttribute("data-age"), 10);
       var aoa = buildExportAoa("age:" + n);
-      downloadAoa(aoa, "X-LIVE-" + n + "-days-old-" + todayStamp(), "LIVE",
+      downloadAoa(aoa, "Twitter-LIVE-" + n + "-days-old-" + todayStamp(), "LIVE",
         "No LIVE accounts " + (n >= 10 ? n + " days old or older" : "exactly " + n + (n === 1 ? " day" : " days") + " old") + " to export.",
         function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
     });
