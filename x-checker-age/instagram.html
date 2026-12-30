@@ -1133,7 +1133,7 @@
     var name = document.createElement("span"); name.className = "uname"; name.textContent = "@" + r.username;
     who.appendChild(name);
     var badge = document.createElement("span"); badge.className = "badge b-" + r.status; badge.textContent = badgeLabel(r.status);
-    var link = document.createElement("a"); link.href = "https://x.com/" + encodeURIComponent(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = "View on X \u2197";
+    var link = document.createElement("a"); link.href = "https://www.instagram.com/" + encodeURIComponent(r.username); link.target = "_blank"; link.rel = "noopener"; link.textContent = "View on Instagram \u2197";
     div.appendChild(num); div.appendChild(who);
     var rowNos = rowNosForUser(r.username);
     div.appendChild(badge);
@@ -1453,7 +1453,7 @@
             if(entry.key !== key) return;
             var cells = [], width = exportWidth();
             for(var i = 0; i < width; i++) cells.push(entry.row[i] !== undefined && entry.row[i] !== null ? entry.row[i] : "");
-            lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + r.status + "\thttps://x.com/" + r.username + "\t" + entry.rowNo);
+            lines.push((r.seq || "") + ".\t" + cells.join("\t") + "\t" + r.status + "\thttps://www.instagram.com/" + r.username + "\t" + entry.rowNo);
             wrote = true;
           });
           if(wrote) return;
