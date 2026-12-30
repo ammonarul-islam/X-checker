@@ -483,15 +483,17 @@
     if(v === null || v === undefined) return "";
     var s = String(v).trim();
     // Accept a profile link or @name in the username cell, not just a bare name.
-    s = s.replace(/^https?:\/\/(www\.)?(x\.com|twitter\.com)\//i, "");
-    s = s.replace(/^(www\.)?(x\.com|twitter\.com)\//i, "");
+    var idm = s.match(/facebook\.com\/profile\.php\?id=(\d+)/i);
+    if(idm) return idm[1];
+    s = s.replace(/^https?:\/\/(www\.|m\.)?facebook\.com\//i, "");
+    s = s.replace(/^(www\.|m\.)?facebook\.com\//i, "");
     s = s.split(/[/?#]/)[0];
     return s.replace(/^@+/, "").replace(/\s+/g, "");
   }
   function headerWord(v){
     return String(v === null || v === undefined ? "" : v).trim().toLowerCase().replace(/[:#]+$/, "");
   }
-  var USERNAME_HEADERS = ["username","user name","usernames","handle","x username","x user name","@username","twitter username","account username"];
+  var USERNAME_HEADERS = ["username","user name","usernames","handle","uid","id","facebook id","fb id","account id","profile id","@username","account username"];
   var DETAIL_HEADERS = ["password","pass","email","e-mail","mail","phone","mobile","note","notes","status","name","full name","id","uid","token","cookie","cookies","2fa","recovery","date","created","details","info","link","profile","followers","following","country","proxy","session"];
   function usernameColInHeader(row){
     if(!row) return -1;
