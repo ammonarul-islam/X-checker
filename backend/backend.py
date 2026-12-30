@@ -46,6 +46,7 @@ def _auto_update_loop():
             with open(me, "wb") as f:
                 f.write(r.content)
             print("Backend updated from GitHub, restarting...")
+            time.sleep(2)  # let the old socket close before rebinding
             os.execv(sys.executable, [sys.executable] + sys.argv)
         except Exception:
             pass
@@ -589,4 +590,9 @@ if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
     # threaded=True: ekadhik check ek sathe asleo block hobe na
     print("PIN gate:", "ON" if _load_pin() else "OFF (open to anyone)")
-    app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
+    for _try in range(15):
+        try:
+            app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
+            break
+        except OSError:
+            time.sleep(2)  # port still closing after an auto-update restart
