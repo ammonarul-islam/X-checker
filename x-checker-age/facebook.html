@@ -1603,6 +1603,11 @@
     var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table>' + rowsHtml + "</table></body></html>";
     return new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8" });
   }
+  function todayStamp(){
+    var d = new Date();
+    function p2(n){ return (n < 10 ? "0" : "") + n; }
+    return p2(d.getDate()) + "-" + p2(d.getMonth() + 1) + "-" + d.getFullYear();
+  }
   function downloadAoa(aoa, baseName, sheetName, emptyMsg, savedMsg, headerRows){
     // headerRows = how many header rows this export has (1 normally, 0 for
     // the LIVE export, which has no header row — its first row is data).
@@ -1644,13 +1649,13 @@
   }
   $("liveExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("live");
-    downloadAoa(aoa, "x_live_results", "LIVE",
+    downloadAoa(aoa, "Facebook-LIVE-" + todayStamp(), "LIVE",
       "There are no LIVE usernames to export.",
       function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
   });
     $("allExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("all");
-    downloadAoa(aoa, "x_all_results", "All results",
+    downloadAoa(aoa, "Facebook-All-Results-" + todayStamp(), "All results",
       "There are no checked usernames to export.",
       function(name){ return aoa.length + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", its status and the creation date as its last column." : ", each with its status and the creation date as its last column."); }, 0);
   });
@@ -1658,7 +1663,7 @@
     btn.addEventListener("click", function(){
       var n = parseInt(btn.getAttribute("data-age"), 10);
       var aoa = buildExportAoa("age:" + n);
-      downloadAoa(aoa, "x_live_" + n + "_days_old", "LIVE",
+      downloadAoa(aoa, "X-LIVE-" + n + "-days-old-" + todayStamp(), "LIVE",
         "No LIVE accounts " + (n >= 10 ? n + " days old or older" : "exactly " + n + (n === 1 ? " day" : " days") + " old") + " to export.",
         function(name){ return aoa.length + " LIVE rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + " and the creation date as its last column." : "."); }, 0);
     });
