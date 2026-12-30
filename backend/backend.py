@@ -544,6 +544,47 @@ def ig_batch():
             time.sleep(2)
     return jsonify({"results": out})
 
+def _fbtools_check(tool, usernames):
+    mapping = {"valid": "LIVE", "invalid": "SUSPENDED",
+               "noexist": "NOT_FOUND", "error": "UNKNOWN"}
+    out = {}
+    for i in range(0, len(usernames), 500):
+        chunk = usernames[i:i + 500]
+        for _attempt in range(3):
+            try:
+                r = SESSION.post("https://check.fb.tools/api/check/" + tool,
+                                 json={"inputData": chunk, "userLang": "en"},
+                                 headers={"User-Agent": "Mozilla/5.0",
+                                          "Referer": "https://check.fb.tools/" + tool},
+                                 timeout=300)
+                if r.status_code == 200:
+                    for item in (r.json().get("data") or []):
+                        name = ((item.get("status") or {}).get("name") or "")
+                        acct = (item.get("account") or "").lower()
+                        if acct and name in mapping:
+                            out[acct] = mapping[name]
+                    break
+            except Exception:
+                pass
+            time.sleep(2)
+    return out
+
+@app.route("/fb-check", methods=["GET", "OPTIONS"])
+def fb_check_single():
+    username = (request.args.get("username") or "").strip().lstrip("@")
+    if not username:
+        return jsonify({"error": "username missing"}), 400
+    res = _fbtools_check("facebook", [username])
+    return jsonify({"username": username,
+                    "status": res.get(username.lower(), "UNKNOWN")})
+
+@app.route("/fb-batch", methods=["POST", "OPTIONS"])
+def fb_batch():
+    data = request.get_json(silent=True) or {}
+    usernames = [str(u).strip().lstrip("@") for u in (data.get("usernames") or [])
+                 if str(u).strip()]
+    return jsonify({"results": _fbtools_check("facebook", usernames)})
+
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
     # threaded=True: ekadhik check ek sathe asleo block hobe na
