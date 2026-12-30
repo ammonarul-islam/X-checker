@@ -381,10 +381,16 @@ def check_batch():
 
 # ---------- Instagram live check ----------
 def check_instagram(username):
-    """Public profile existence check, no login. LIVE / NOT_FOUND / UNKNOWN."""
-    headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
-                             "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
-               "x-ig-app-id": "936619743392459"}
+    """Public profile existence check, no login. LIVE / NOT_FOUND / UNKNOWN.
+    NOT_FOUND is only returned when Instagram clearly says the user does
+    not exist; blocks/rate-limits return UNKNOWN, never NOT_FOUND."""
+    ua = ("Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/120.0.6099.43 Mobile Safari/537.36")
+    headers = {"User-Agent": ua, "x-ig-app-id": "936619743392459",
+               "x-requested-with": "XMLHttpRequest",
+               "Referer": "https://www.instagram.com/%s/" % username,
+               "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
+    # Method 1: web_profile_info
     try:
         r = SESSION.get("https://www.instagram.com/api/v1/users/web_profile_info/",
                         params={"username": username}, headers=headers, timeout=15)
@@ -394,20 +400,39 @@ def check_instagram(username):
                 return {"username": username, "status": "LIVE",
                         "full_name": user.get("full_name") or "",
                         "followers": ((user.get("edge_followed_by") or {}).get("count"))}
-            return {"username": username, "status": "NOT_FOUND"}
-        if r.status_code == 404:
-            return {"username": username, "status": "NOT_FOUND"}
+        elif r.status_code == 404:
+            # Only trust 404 if the body is the real "user not found" JSON,
+            # not an HTML block page.
+            try:
+                body = r.json()
+                if body.get("message") or body.get("status") == "fail":
+                    return {"username": username, "status": "NOT_FOUND"}
+            except Exception:
+                pass
     except Exception:
         pass
-    # Fallback: profile page — a login redirect means Instagram is
-    # rate-limiting this IP, which says nothing about the account.
+    # Method 2: topsearch — exact username match means the account exists
+    try:
+        r = SESSION.get("https://www.instagram.com/web/search/topsearch/",
+                        params={"query": username}, headers=headers, timeout=15)
+        if r.status_code == 200:
+            for item in (r.json().get("users") or []):
+                u = item.get("user") or {}
+                if (u.get("username") or "").lower() == username.lower():
+                    return {"username": username, "status": "LIVE",
+                            "full_name": u.get("full_name") or ""}
+    except Exception:
+        pass
+    # Method 3: profile page HTML
     try:
         r = SESSION.get("https://www.instagram.com/%s/" % username,
-                        headers=headers, timeout=15, allow_redirects=False)
-        if r.status_code == 404:
-            return {"username": username, "status": "NOT_FOUND"}
-        if r.status_code == 200 and ('"username":"%s"' % username.lower()) in r.text.lower():
-            return {"username": username, "status": "LIVE"}
+                        headers={"User-Agent": ua}, timeout=15)
+        if r.status_code == 200:
+            text = r.text.lower()
+            if ('"username":"%s"' % username.lower()) in text or "edge_followed_by" in text:
+                return {"username": username, "status": "LIVE"}
+            if "page not found" in text or "sorry, this page" in text:
+                return {"username": username, "status": "NOT_FOUND"}
     except Exception:
         pass
     return {"username": username, "status": "UNKNOWN"}

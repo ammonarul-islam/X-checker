@@ -83,7 +83,7 @@
         .catch(function(){results.push({username:name,status:"ERROR"});})
         .then(function(){render();worker();});
     }
-    for(var k=0;k<5;k++)worker();
+    for(var k=0;k<2;k++)worker();
   });
   $("copyBtn").addEventListener("click",function(){
     var live=results.filter(function(r){return r.status==="LIVE";})
