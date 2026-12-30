@@ -498,6 +498,19 @@ def ig_check_single():
     return jsonify(check_instagram(username))
 
 
+@app.route("/ig-debug", methods=["GET", "OPTIONS"])
+def ig_debug():
+    """Show exactly what check.fb.tools answers from this phone."""
+    try:
+        r = SESSION.post("https://check.fb.tools/api/check/instagram",
+                         json={"inputData": ["instagram"], "userLang": "en"},
+                         headers={"User-Agent": "Mozilla/5.0",
+                                  "Referer": "https://check.fb.tools/instagram"},
+                         timeout=60)
+        return jsonify({"http": r.status_code, "body": r.text[:500]})
+    except Exception as e:
+        return jsonify({"error": str(e)})
+
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
     # threaded=True: ekadhik check ek sathe asleo block hobe na
