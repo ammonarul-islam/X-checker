@@ -22,6 +22,36 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
+# ---------- Auto-update from GitHub ----------
+# Every 10 minutes the backend checks GitHub for a newer backend.py.
+# If one is found it saves it over itself and restarts, so updates
+# arrive without any manual download in Termux.
+import hashlib, sys, threading
+_UPDATE_URL = ("https://raw.githubusercontent.com/ammonarul-islam/"
+               "X-checker/main/backend/backend.py")
+def _auto_update_loop():
+    while True:
+        time.sleep(600)
+        try:
+            r = requests.get(_UPDATE_URL, timeout=20)
+            if r.status_code != 200 or len(r.content) < 5000:
+                continue
+            me = os.path.abspath(__file__)
+            with open(me, "rb") as f:
+                current = f.read()
+            if hashlib.sha256(r.content).hexdigest() == hashlib.sha256(current).hexdigest():
+                continue
+            if b"Auto-update from GitHub" not in r.content:
+                continue  # never replace with a file without this updater
+            with open(me, "wb") as f:
+                f.write(r.content)
+            print("Backend updated from GitHub, restarting...")
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+        except Exception:
+            pass
+threading.Thread(target=_auto_update_loop, daemon=True).start()
+
+
 # One shared session: connections to X are reused instead of reopened
 # for every username, which makes bulk checking much faster.
 SESSION = requests.Session()
