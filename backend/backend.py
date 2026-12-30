@@ -414,7 +414,8 @@ def check_instagram(username):
     """Instagram live check via check.fb.tools (the checker the user
     verified against), falling back to direct Instagram requests.
     valid -> LIVE, invalid -> SUSPENDED, noexist -> NOT_FOUND."""
-    try:
+    for _attempt in range(3):
+     try:
         r = SESSION.post("https://check.fb.tools/api/check/instagram",
                          json={"inputData": [username], "userLang": "en"},
                          headers={"User-Agent": "Mozilla/5.0",
@@ -426,10 +427,11 @@ def check_instagram(username):
                 name = ((data[0].get("status") or {}).get("name") or "")
                 mapping = {"valid": "LIVE", "invalid": "SUSPENDED",
                            "noexist": "NOT_FOUND", "error": "UNKNOWN"}
-                if name in mapping:
+                if name in mapping and name != "error":
                     return {"username": username, "status": mapping[name]}
-    except Exception:
+     except Exception:
         pass
+     time.sleep(1.5)
     return _check_instagram_direct(username)
 
 def _check_instagram_direct(username):
