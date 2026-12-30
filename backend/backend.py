@@ -23,7 +23,7 @@ from flask import Flask, request, jsonify
 app = Flask(__name__)
 
 # ---------- Auto-update from GitHub ----------
-# Every 10 minutes the backend checks GitHub for a newer backend.py.
+# Every minute the backend checks GitHub for a newer backend.py.
 # If one is found it saves it over itself and restarts, so updates
 # arrive without any manual download in Termux.
 import hashlib, sys, threading
@@ -31,7 +31,7 @@ _UPDATE_URL = ("https://raw.githubusercontent.com/ammonarul-islam/"
                "X-checker/main/backend/backend.py")
 def _auto_update_loop():
     while True:
-        time.sleep(600)
+        time.sleep(60)
         try:
             r = requests.get(_UPDATE_URL, timeout=20)
             if r.status_code != 200 or len(r.content) < 5000:
