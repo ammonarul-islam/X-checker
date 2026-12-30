@@ -1655,7 +1655,7 @@
   });
   $("allExcelBtn").addEventListener("click", function(){
     var aoa = buildExportAoa("all");
-    downloadAoa(aoa, "X-All-Results-" + todayStamp(), "All results",
+    downloadAoa(aoa, "Twitter-All-Results-" + todayStamp(), "All results",
       "There are no checked usernames to export.",
       function(name){ return aoa.length + " rows saved to " + name + (importedFileName ? ", each with all of its details from " + importedFileName + ", its status and the creation date as its last column." : ", each with its status and the creation date as its last column."); }, 0);
   });
