@@ -491,9 +491,14 @@
   $("clearInput").addEventListener("click", function(){ ta.value=""; updateCountHint(); ta.focus(); });
 
   // ---- Excel / CSV import (username column only; all columns kept) ----
+  function cellText(v){
+    if(v === null || v === undefined) return "";
+    if(typeof v === "number" && isFinite(v) && Math.floor(v) === v) return v.toFixed(0);
+    return String(v);
+  }
   function cleanUsername(v){
     if(v === null || v === undefined) return "";
-    var s = String(v).trim();
+    var s = cellText(v).trim();
     // Accept a profile link or @name in the username cell, not just a bare name.
     s = s.replace(/^https?:\/\/(www\.)?(x\.com|twitter\.com)\//i, "");
     s = s.replace(/^(www\.)?(x\.com|twitter\.com)\//i, "");
@@ -569,7 +574,7 @@
     }
     var names = [], seen = {}, emptySkipped = 0, dupRows = 0;
     for(var i = start; i < allRows.length; i++){
-      var row = allRows[i] || [];
+      var row = (allRows[i] || []).map(cellText);
       if(row.length > importedColCount) importedColCount = row.length;
       var u = cleanUsername(row[importedUserCol]);
       if(!u){ emptySkipped++; continue; }
@@ -719,7 +724,7 @@
             var ws = wb.Sheets[sheetName];
             if(!ws) return;
             expandSheetRange(ws); // never let a narrow declared range drop columns B, C, D…
-            var sheetRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+            var sheetRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
             var hasData = sheetRows.some(function(r){ return r && r.some(function(cell){ return String(cell === null || cell === undefined ? "" : cell).trim() !== ""; }); });
             if(!hasData) return;
             var s = 0;
