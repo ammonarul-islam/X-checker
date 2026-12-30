@@ -963,7 +963,12 @@
       });
     });
   }
+  var igBatchResults = null;
   function checkViaBackend(username){
+    if(igBatchResults && igBatchResults[username.toLowerCase()]){
+      return Promise.resolve({ status: igBatchResults[username.toLowerCase()],
+                               joined: null, joined_display: null });
+    }
     // Use the base that answered last time; if it fails at the network
     // level, rediscover the backend across every known port/spelling
     // before giving up and reporting ERROR.
@@ -1343,12 +1348,26 @@
       }).then(function(){ return checkWorker(); });
     }
 
-    var workers = [];
-    var workerCount = Math.min(CONCURRENCY, names.length);
-    for(var w = 0; w < workerCount; w++) workers.push(checkWorker());
-    if(!workers.length){ finishCheck(); } else {
-      Promise.all(workers).then(function(){ finishCheck(); });
+    function runWorkers(){
+      var workers = [];
+      var workerCount = Math.min(CONCURRENCY, names.length);
+      for(var w = 0; w < workerCount; w++) workers.push(checkWorker());
+      if(!workers.length){ finishCheck(); } else {
+        Promise.all(workers).then(function(){ finishCheck(); });
+      }
     }
+    // Send the whole list to the website first and wait for all of its
+    // results, then show them in the app.
+    igBatchResults = null;
+    var batchBase = backendBase || BACKEND_BASES[0];
+    $("nowText").textContent = "Website-e check hocche, sob result ashar opekkha...";
+    fetch(batchBase + "/ig-batch", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ usernames: names }) })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ igBatchResults = (d && d.results) || null; })
+      .catch(function(){ igBatchResults = null; })
+      .then(runWorkers);
   });
 
   // ---- Retry UNKNOWN / ERROR, in place ----

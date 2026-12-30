@@ -513,6 +513,37 @@ def ig_debug():
     except Exception as e:
         return jsonify({"error": str(e)})
 
+@app.route("/ig-batch", methods=["POST", "OPTIONS"])
+def ig_batch():
+    """Send the whole list to check.fb.tools in one go, like their own
+    page does, and return every result at once."""
+    data = request.get_json(silent=True) or {}
+    usernames = [str(u).strip().lstrip("@") for u in (data.get("usernames") or [])
+                 if str(u).strip()]
+    mapping = {"valid": "LIVE", "invalid": "SUSPENDED",
+               "noexist": "NOT_FOUND", "error": "UNKNOWN"}
+    out = {}
+    for i in range(0, len(usernames), 500):
+        chunk = usernames[i:i + 500]
+        for _attempt in range(3):
+            try:
+                r = SESSION.post("https://check.fb.tools/api/check/instagram",
+                                 json={"inputData": chunk, "userLang": "en"},
+                                 headers={"User-Agent": "Mozilla/5.0",
+                                          "Referer": "https://check.fb.tools/instagram"},
+                                 timeout=300)
+                if r.status_code == 200:
+                    for item in (r.json().get("data") or []):
+                        name = ((item.get("status") or {}).get("name") or "")
+                        acct = (item.get("account") or "").lower()
+                        if acct and name in mapping:
+                            out[acct] = mapping[name]
+                    break
+            except Exception:
+                pass
+            time.sleep(2)
+    return jsonify({"results": out})
+
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
     # threaded=True: ekadhik check ek sathe asleo block hobe na
