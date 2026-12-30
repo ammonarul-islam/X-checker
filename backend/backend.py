@@ -411,6 +411,29 @@ def check_batch():
 
 # ---------- Instagram live check ----------
 def check_instagram(username):
+    """Instagram live check via check.fb.tools (the checker the user
+    verified against), falling back to direct Instagram requests.
+    valid -> LIVE, invalid -> SUSPENDED, noexist -> NOT_FOUND."""
+    try:
+        r = SESSION.post("https://check.fb.tools/api/check/instagram",
+                         json={"inputData": [username], "userLang": "en"},
+                         headers={"User-Agent": "Mozilla/5.0",
+                                  "Referer": "https://check.fb.tools/instagram"},
+                         timeout=60)
+        if r.status_code == 200:
+            data = (r.json().get("data") or [])
+            if data:
+                name = ((data[0].get("status") or {}).get("name") or "")
+                mapping = {"valid": "LIVE", "invalid": "SUSPENDED",
+                           "noexist": "NOT_FOUND", "error": "UNKNOWN"}
+                if name in mapping:
+                    return {"username": username, "status": mapping[name]}
+    except Exception:
+        pass
+    return _check_instagram_direct(username)
+
+def _check_instagram_direct(username):
+
     """Public profile existence check, no login. LIVE / NOT_FOUND / UNKNOWN.
     NOT_FOUND is only returned when Instagram clearly says the user does
     not exist; blocks/rate-limits return UNKNOWN, never NOT_FOUND."""
