@@ -7,7 +7,7 @@
 <script>(function(){try{var t=localStorage.getItem("x-checker-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;}catch(e){try{var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(_){}}})();</script>
 <link rel="icon" href="data:," />
 <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#0b5cad" />
+<meta name="theme-color" content="#d62976" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
@@ -231,10 +231,17 @@
   /* Hidden controls: kept in the DOM and fully functional (method,
      Recheck, backend probing) — just not visible on the page. */
   .hidden-ctl{display:none!important}
+
+  /* page colour v2 31-12-2026: whole-page tint, wins in light and dark */
+  :root,:root[data-theme="light"]{--bg:#fdf0f6;--surface:#fff8fb;--surface-2:#fbe3ef;--border:#f2b8d0;--accent:#d62976;--accent-2:#962fbf}
+  :root[data-theme="dark"]{--bg:#2b1020;--surface:#3a1730;--surface-2:#4a2040;--border:#6e2b52;--accent:#d62976;--accent-2:#962fbf;--field:#3a1730}
+  @media (prefers-color-scheme: dark){:root:not([data-theme]){--bg:#2b1020;--surface:#3a1730;--surface-2:#4a2040;--border:#6e2b52;--accent:#d62976;--accent-2:#962fbf}}
+  .colour-stamp{text-align:center;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--accent);padding:10px 0 0}
 </style>
 </head>
 <body>
-<div style="display:flex;gap:12px;padding:14px 14px 4px;max-width:900px;margin:0 auto"><a href="./" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:inherit;text-decoration:none;border:1px solid #8a94a6">X Checker</a><a href="instagram.html" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:#06281c;text-decoration:none;background:linear-gradient(90deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)">Instagram</a><a href="facebook.html" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:inherit;text-decoration:none;border:1px solid #8a94a6">Facebook</a></div>
+<div style="display:flex;gap:12px;padding:14px 14px 4px;max-width:900px;margin:0 auto"><a href="./?v=20261231c" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:inherit;text-decoration:none;border:1px solid #8a94a6">X Checker</a><a href="instagram.html?v=20261231c" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:#06281c;text-decoration:none;background:linear-gradient(90deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)">Instagram</a><a href="facebook.html?v=20261231c" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:inherit;text-decoration:none;border:1px solid #8a94a6">Facebook</a></div>
+<div class="colour-stamp">Instagram colour v2 • 31-12-2026</div>
 <main class="wrap">
 
 <header>
