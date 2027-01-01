@@ -379,6 +379,15 @@
     <p class="hint small" id="copyMsg"></p>
   </section>
 
+
+  <section class="glass" id="dupSection">
+    <div class="actions">
+      <button class="btn btn-quiet" id="dupBtn" type="button">Duplicates (0)</button>
+      <button class="btn btn-quiet" id="dupClearBtn" type="button">Clear saved list</button>
+    </div>
+    <div id="dupList" style="display:none;margin-top:12px"></div>
+  </section>
+
   <p class="footer-note">If the backend is off or the Termux window is closed, checks will not work — run <span class="mono">python backend.py</span> again in Termux on the host phone and keep the tunnel running. The page finds it automatically on the phone on port 5000 or port 1000, or through the public tunnel link — friends do not need to run anything.</p>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1295,9 +1304,54 @@
     $("excelFile").disabled = on;
   }
 
+
+  // ---- Saved usernames + duplicate separation ----
+  var SAVED_KEY = "checker-saved-instagram";
+  var lastDuplicates = [];
+  function loadSaved(){
+    try { return JSON.parse(localStorage.getItem(SAVED_KEY) || "{}"); }
+    catch(e){ return {}; }
+  }
+  function saveChecked(names){
+    var saved = loadSaved();
+    names.forEach(function(n){ saved[n.toLowerCase()] = 1; });
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch(e){}
+  }
+  function renderDuplicates(){
+    $("dupBtn").textContent = "Duplicates (" + lastDuplicates.length + ")";
+    $("dupList").innerHTML = lastDuplicates.length
+      ? lastDuplicates.map(function(n,i){
+          return '<div style="padding:8px 10px;border-bottom:1px solid var(--border)">' +
+                 (i+1) + ". " + n + "</div>"; }).join("")
+      : '<p class="hint">No duplicates in the last check.</p>';
+  }
+  $("dupBtn").addEventListener("click", function(){
+    var el = $("dupList");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+    renderDuplicates();
+  });
+  $("dupClearBtn").addEventListener("click", function(){
+    try { localStorage.removeItem(SAVED_KEY); } catch(e){}
+    lastDuplicates = []; renderDuplicates();
+    showNotice("ok", "Saved list cleared — the next check will treat every username as new.");
+  });
+
   startBtn.addEventListener("click", function(){
-    var names = parseUsernames();
-    if(!names.length){ showNotice("warn", "Enter at least one username first — one per line."); ta.focus(); return; }
+    var allNames = parseUsernames();
+    if(!allNames.length){ showNotice("warn", "Enter at least one username first — one per line."); ta.focus(); return; }
+    var savedSet = loadSaved();
+    lastDuplicates = allNames.filter(function(n){ return savedSet[n.toLowerCase()]; });
+    var names = allNames.filter(function(n){ return !savedSet[n.toLowerCase()]; });
+    renderDuplicates();
+    if(lastDuplicates.length){
+      showNotice("warn", lastDuplicates.length + " duplicate(s) separated below — only " +
+        names.length + " new username(s) will be checked.");
+    }
+    if(!names.length){
+      showNotice("warn", "All " + allNames.length + " username(s) are duplicates — nothing new to check. See Duplicates below.");
+      return;
+    }
+    saveChecked(names);
     hideNotice();
     results = []; counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
     renderStats(); renderList();
