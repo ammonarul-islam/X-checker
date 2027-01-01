@@ -241,6 +241,30 @@
 </head>
 <body>
 <div style="display:flex;gap:12px;padding:14px 14px 4px;max-width:900px;margin:0 auto"><a href="./?v=20261231c" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:#06281c;text-decoration:none;background:linear-gradient(90deg,#1d9bf0,#0b5cad)">X Checker</a><a href="instagram.html?v=20261231c" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:inherit;text-decoration:none;border:1px solid #8a94a6">Instagram</a><a href="facebook.html?v=20261231c" style="flex:1;text-align:center;padding:16px;border-radius:16px;font-weight:700;font-size:18px;color:inherit;text-decoration:none;border:1px solid #8a94a6">Facebook</a></div>
+<div style="text-align:center;padding:6px 14px 0">
+<button id="appUpdateBtn" type="button" style="font:inherit;font-weight:700;padding:10px 22px;border-radius:999px;border:1px solid var(--border,#8a94a6);background:var(--surface,#fff);color:inherit;cursor:pointer">⟳ Update</button>
+</div>
+<script>
+document.getElementById("appUpdateBtn").addEventListener("click", function(){
+  var btn = this; btn.textContent = "Updating..."; btn.disabled = true;
+  var jobs = [];
+  if("caches" in window){
+    jobs.push(caches.keys().then(function(keys){
+      return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+    }).catch(function(){}));
+  }
+  if("serviceWorker" in navigator){
+    jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+      return Promise.all(regs.map(function(r){ return r.unregister(); }));
+    }).catch(function(){}));
+  }
+  Promise.all(jobs).then(function(){
+    var url = location.pathname + "?v=" + Date.now();
+    location.replace(url);
+  });
+});
+</script>
+
 <div class="colour-stamp">Twitter colour v2 • 31-12-2026</div>
 <main class="wrap">
 
