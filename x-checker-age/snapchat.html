@@ -266,7 +266,7 @@ document.getElementById("appUpdateBtn").addEventListener("click", function(){
 </script>
 
 <div class="colour-stamp">Snapchat colour v1 • 02-01-2027</div>
-<div class="howto-box" style="max-width:900px;margin:10px auto 0;padding:12px 16px;border:1px solid var(--border,#8a94a6);border-radius:14px;background:var(--surface,#fff);font-size:14px;line-height:1.6"><b>Snapchat কিভাবে check হয়</b><br>Excel file upload দাও — A column-এর username গুলো Snapchat-এ live আছে কিনা যাচাই হবে। Account থাকলে LIVE, না থাকলে NOT FOUND — আলাদা tab-এ দেখাবে, LIVE গুলো Excel download-এ full details সহ পাবে। আগের check-এর username আবার এলে Duplicates-এ আলাদা হয়ে যাবে।</div>
+<div class="howto-box" style="max-width:900px;margin:10px auto 0;padding:12px 16px;border:1px solid var(--border,#8a94a6);border-radius:14px;background:var(--surface,#fff);font-size:14px;line-height:1.6"><b>Snapchat কিভাবে check হয়</b><br>Excel file upload দাও — A column-এর username গুলো Snapchat-এ live আছে কিনা যাচাই হবে। Account থাকলে LIVE, না থাকলে NOT FOUND — আলাদা tab-এ দেখাবে, LIVE গুলো Excel download-এ full details সহ পাবে। আগের check-এর username আবার এলে সেটাও check হবে, তবে LIVE Excel-এ আসবে না — শুধু All results file-এ থাকবে, আর Duplicates বাটনে list দেখা যাবে।</div>
 <main class="wrap">
 
 <header>
@@ -1333,6 +1333,7 @@ document.getElementById("appUpdateBtn").addEventListener("click", function(){
   // ---- Saved usernames + duplicate separation ----
   var SAVED_KEY = "checker-saved-snapchat";
   var lastDuplicates = [];
+  var lastDuplicateSet = {};
   function loadSaved(){
     try { return JSON.parse(localStorage.getItem(SAVED_KEY) || "{}"); }
     catch(e){ return {}; }
@@ -1366,17 +1367,14 @@ document.getElementById("appUpdateBtn").addEventListener("click", function(){
     if(!allNames.length){ showNotice("warn", "Enter at least one username first — one per line."); ta.focus(); return; }
     var savedSet = loadSaved();
     lastDuplicates = allNames.filter(function(n){ return savedSet[n.toLowerCase()]; });
-    var names = allNames.filter(function(n){ return !savedSet[n.toLowerCase()]; });
+    lastDuplicateSet = {};
+    lastDuplicates.forEach(function(n){ lastDuplicateSet[n.toLowerCase()] = 1; });
+    var names = allNames.slice(); // duplicates are checked too
     renderDuplicates();
     if(lastDuplicates.length){
-      showNotice("warn", lastDuplicates.length + " duplicate(s) separated below — only " +
-        names.length + " new username(s) will be checked.");
+      showNotice("warn", lastDuplicates.length + " duplicate(s) found — they will be checked too, " +
+        "but they will not be in the LIVE Excel download, only in the All results Excel. See Duplicates below.");
     }
-    if(!names.length){
-      showNotice("warn", "All " + allNames.length + " username(s) are duplicates — nothing new to check. See Duplicates below.");
-      return;
-    }
-    saveChecked(names);
     hideNotice();
     results = []; counts = { LIVE:0, SUSPENDED:0, NOT_FOUND:0, UNKNOWN:0, ERROR:0 };
     renderStats(); renderList();
@@ -1390,6 +1388,8 @@ document.getElementById("appUpdateBtn").addEventListener("click", function(){
     var nextIndex = 0;
 
     function finishCheck(){
+      saveChecked(results.filter(function(r){ return r.status !== "ERROR"; })
+                         .map(function(r){ return r.username; }));
       setRunning(false); renderStats();
       $("timeMeta").textContent = "Finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " of " + names.length + " checked";
       $("nowText").innerHTML = stopFlag ? "Stopped — <strong>" + done + " / " + names.length + "</strong> checked." : "Check finished — <strong>" + names.length + "</strong> in total.";
@@ -1479,6 +1479,8 @@ document.getElementById("appUpdateBtn").addEventListener("click", function(){
     var RETRY_CONCURRENCY = 20;
     var retryNextPos = 0;
     function finishRetry(){
+      saveChecked(results.filter(function(r){ return r.status !== "ERROR"; })
+                         .map(function(r){ return r.username; }));
       setRunning(false);
       recomputeCounts(); renderStats(); renderList();
       $("timeMeta").textContent = "Retry finished in " + fmtTime(Date.now() - checkStartedAt) + " · " + done + " re-checked";
@@ -1609,6 +1611,7 @@ document.getElementById("appUpdateBtn").addEventListener("click", function(){
     // file holds every checked row, whatever its status. File rows that
     // were never checked (no status) stay out of both.
     function wanted(status, key){
+      if(kind !== "all" && lastDuplicateSet[key]) return false; // duplicates: All results only
       if(kind === "live") return status === "LIVE";
       if(kind === "livefresh") return status === "LIVE" && !!freshByKey[key];
       if(kind === "all") return !!status;
@@ -1765,7 +1768,7 @@ document.getElementById("appUpdateBtn").addEventListener("click", function(){
   });
 
   $("copyLiveBtn").addEventListener("click", function(){
-    var live = results.filter(function(r){ return r.status==="LIVE"; }).map(function(r){ return r.username; }).join("\n");
+    var live = results.filter(function(r){ return r.status==="LIVE" && !lastDuplicateSet[r.username.toLowerCase()]; }).map(function(r){ return r.username; }).join("\n");
     var msg = $("copyMsg");
     if(!live){ msg.textContent = "There are no LIVE usernames to copy."; return; }
     function done(){ msg.textContent = live.split("\n").length + " LIVE usernames copied."; }
