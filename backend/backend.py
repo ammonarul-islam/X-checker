@@ -586,6 +586,44 @@ def fb_batch():
                  if str(u).strip()]
     return jsonify({"results": _fbtools_check("facebook", usernames)})
 
+# ---------- Snapchat ----------
+def check_snapchat(username):
+    """Snapchat add-page: 200 = account ache (LIVE), 404 = nai."""
+    ua = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+    for _attempt in range(2):
+        try:
+            r = SESSION.get("https://www.snapchat.com/add/" + username,
+                            headers={"User-Agent": ua}, timeout=15)
+            if r.status_code == 200:
+                return {"username": username, "status": "LIVE"}
+            if r.status_code == 404:
+                return {"username": username, "status": "NOT_FOUND"}
+        except Exception:
+            pass
+        time.sleep(1)
+    return {"username": username, "status": "UNKNOWN"}
+
+@app.route("/snap-check", methods=["GET", "OPTIONS"])
+def snap_check_single():
+    username = (request.args.get("username") or "").strip().lstrip("@")
+    if not username:
+        return jsonify({"error": "username missing"}), 400
+    return jsonify(check_snapchat(username))
+
+@app.route("/snap-batch", methods=["POST", "OPTIONS"])
+def snap_batch():
+    from concurrent.futures import ThreadPoolExecutor
+    data = request.get_json(silent=True) or {}
+    usernames = [str(u).strip().lstrip("@") for u in (data.get("usernames") or [])
+                 if str(u).strip()]
+    out = {}
+    if usernames:
+        with ThreadPoolExecutor(max_workers=10) as ex:
+            for res in ex.map(check_snapchat, usernames):
+                out[res["username"].lower()] = res["status"]
+    return jsonify({"results": out})
+
 if __name__ == "__main__":
     # 0.0.0.0 dile eki WiFi / network er onno device thekeo call kora jay
     # threaded=True: ekadhik check ek sathe asleo block hobe na
